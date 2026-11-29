@@ -178,13 +178,13 @@ class SegundoFactorTest extends TestCase
         $codigos = $tesorero->recoveryCodes();
 
         $this->actingAs($admin)->from(route('admin.usuarios.edit', $tesorero))
-            ->post(route('admin.usuarios.segundo-factor.reiniciar', $tesorero), ['motivo' => 'Perdió su celular', 'password' => 'Incorrecta-2026'])
+            ->post(route('admin.usuarios.segundo-factor.reiniciar', $tesorero), ['motivo_reinicio' => 'Perdió su celular', 'password' => 'Incorrecta-2026'])
             ->assertSessionHasErrorsIn('segundoFactor', ['password' => 'La contraseña no es correcta.']);
-        $this->post(route('admin.usuarios.segundo-factor.reiniciar', $tesorero), ['motivo' => '', 'password' => self::CLAVE])
-            ->assertSessionHasErrorsIn('segundoFactor', ['motivo' => 'Escribe el motivo del reinicio del segundo factor.']);
+        $this->post(route('admin.usuarios.segundo-factor.reiniciar', $tesorero), ['motivo_reinicio' => '', 'password' => self::CLAVE])
+            ->assertSessionHasErrorsIn('segundoFactor', ['motivo_reinicio' => 'Escribe el motivo del reinicio del segundo factor.']);
         $this->assertNotNull($tesorero->refresh()->two_factor_confirmed_at);
 
-        $this->post(route('admin.usuarios.segundo-factor.reiniciar', $tesorero), ['motivo' => 'Perdió su celular y sus códigos', 'password' => self::CLAVE])
+        $this->post(route('admin.usuarios.segundo-factor.reiniciar', $tesorero), ['motivo_reinicio' => 'Perdió su celular y sus códigos', 'password' => self::CLAVE])
             ->assertRedirect(route('admin.usuarios.edit', $tesorero))
             ->assertSessionHas('success', 'Se reinició el segundo factor de la cuenta. Deberá activarlo de nuevo al entrar.');
 
@@ -209,7 +209,7 @@ class SegundoFactorTest extends TestCase
         $objetivo = $this->conSegundoFactor($this->usuario('Tesorero'));
         $usuario = $this->conSegundoFactor($this->usuario($rol));
 
-        $this->actingAs($usuario)->post(route('admin.usuarios.segundo-factor.reiniciar', $objetivo), ['motivo' => 'Intento sin permiso', 'password' => self::CLAVE])
+        $this->actingAs($usuario)->post(route('admin.usuarios.segundo-factor.reiniciar', $objetivo), ['motivo_reinicio' => 'Intento sin permiso', 'password' => self::CLAVE])
             ->assertForbidden()
             ->assertSee('No posee los permisos requeridos');
         $this->assertNotNull($objetivo->refresh()->two_factor_confirmed_at);
@@ -230,7 +230,7 @@ class SegundoFactorTest extends TestCase
     {
         $admin = $this->conSegundoFactor($this->usuario('Administrador General'));
 
-        $this->actingAs($admin)->post(route('admin.usuarios.segundo-factor.reiniciar', $admin), ['motivo' => 'Quiero reiniciarlo', 'password' => self::CLAVE])
+        $this->actingAs($admin)->post(route('admin.usuarios.segundo-factor.reiniciar', $admin), ['motivo_reinicio' => 'Quiero reiniciarlo', 'password' => self::CLAVE])
             ->assertForbidden()
             ->assertSee('No es posible reiniciar el segundo factor de la propia cuenta.');
         $this->assertNotNull($admin->refresh()->two_factor_confirmed_at);
@@ -249,6 +249,38 @@ class SegundoFactorTest extends TestCase
         $this->post(route('two-factor.confirm'), ['code' => $this->codigo($admin->refresh())])->assertRedirect();
 
         $this->get(route('admin.dashboard'))->assertOk();
+    }
+
+    // Criterio 5: con el segundo factor ya activo, force=1 no cambia el secreto (la cuenta quedaría fuera)
+    public function test_no_se_regenera_el_secreto_con_force_si_ya_esta_activo(): void
+    {
+        $admin = $this->conSegundoFactor($this->usuario('Administrador General'));
+        $campos = ['two_factor_secret', 'two_factor_recovery_codes', 'two_factor_confirmed_at'];
+        $antes = $admin->only($campos);
+
+        $this->actingAs($admin)->withSession(['auth.password_confirmed_at' => time()])
+            ->post(route('two-factor.enable'), ['force' => 1])
+            ->assertForbidden()
+            ->assertSee('Tu segundo factor ya está activo. Si cambiaste de celular, pide al Administrador General que lo reinicie.');
+
+        $this->assertEquals($antes, $admin->refresh()->only($campos));
+    }
+
+    // El reinicio usa su propio campo: un motivo como arreglo no rompe la edición y el motivo no se copia al de la cuenta
+    public function test_el_motivo_del_reinicio_no_se_mezcla_con_el_de_la_edicion(): void
+    {
+        $admin = $this->conSegundoFactor($this->usuario('Administrador General'));
+        $tesorero = $this->conSegundoFactor($this->usuario('Tesorero'));
+        $this->actingAs($admin)->from(route('admin.usuarios.edit', $tesorero));
+
+        $this->post(route('admin.usuarios.segundo-factor.reiniciar', $tesorero), ['motivo_reinicio' => ['x'], 'password' => self::CLAVE])
+            ->assertSessionHasErrorsIn('segundoFactor', ['motivo_reinicio' => 'El motivo debe ser texto.']);
+        $this->get(route('admin.usuarios.edit', $tesorero))->assertOk();
+
+        $this->post(route('admin.usuarios.segundo-factor.reiniciar', $tesorero), ['motivo_reinicio' => 'Motivo del reinicio fallido', 'password' => 'Incorrecta-2026']);
+        $html = (string) $this->get(route('admin.usuarios.edit', $tesorero))->assertOk()->getContent();
+        $this->assertSame(1, substr_count($html, 'value="Motivo del reinicio fallido"'));
+        $this->assertNotNull($tesorero->refresh()->two_factor_confirmed_at);
     }
 
     // Una cuenta obligada no puede quitarse el segundo factor; una no obligada sí

@@ -37,12 +37,12 @@
             <p class="text-sm text-gray-400">La cuenta deberá activarlo de nuevo, con su app de autenticación, la próxima vez que entre.</p>
             <div>
                 <label for="motivo_segundo_factor" class="block text-sm font-medium text-gray-200 mb-1">Motivo</label>
-                <input id="motivo_segundo_factor" name="motivo" type="text" required maxlength="255" value="{{ is_scalar(old('motivo')) && $erroresFactor->any() ? old('motivo') : '' }}"
+                <input id="motivo_segundo_factor" name="motivo_reinicio" type="text" required maxlength="255" value="{{ is_scalar(old('motivo_reinicio')) && $erroresFactor->any() ? old('motivo_reinicio') : '' }}"
                     placeholder="Por ejemplo, perdió su celular y sus códigos de recuperación"
-                    class="w-full rounded-lg bg-gray-900 border text-white p-2.5 focus:outline-none focus:ring-2 focus:ring-green-400 {{ $erroresFactor->has('motivo') ? 'border-red-500' : 'border-gray-600' }}"
-                    @if ($erroresFactor->has('motivo')) aria-invalid="true" aria-describedby="motivo-segundo-factor-error" @endif>
-                @if ($erroresFactor->has('motivo'))
-                    <p id="motivo-segundo-factor-error" class="mt-1 text-sm text-red-400">{{ $erroresFactor->first('motivo') }}</p>
+                    class="w-full rounded-lg bg-gray-900 border text-white p-2.5 focus:outline-none focus:ring-2 focus:ring-green-400 {{ $erroresFactor->has('motivo_reinicio') ? 'border-red-500' : 'border-gray-600' }}"
+                    @if ($erroresFactor->has('motivo_reinicio')) aria-invalid="true" aria-describedby="motivo-segundo-factor-error" @endif>
+                @if ($erroresFactor->has('motivo_reinicio'))
+                    <p id="motivo-segundo-factor-error" class="mt-1 text-sm text-red-400">{{ $erroresFactor->first('motivo_reinicio') }}</p>
                 @endif
             </div>
             <div>

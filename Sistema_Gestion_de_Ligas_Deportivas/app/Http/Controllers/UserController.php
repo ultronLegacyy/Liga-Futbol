@@ -122,7 +122,7 @@ class UserController extends Controller
     // HU-082 (criterio 4): reinicia el segundo factor de otra cuenta; vuelve a activarlo en su siguiente petición
     public function reiniciarSegundoFactor(ReiniciarSegundoFactorRequest $request, User $usuario, SegundoFactorService $segundoFactor): RedirectResponse
     {
-        $segundoFactor->reiniciar($usuario, trim((string) $request->validated('motivo')));
+        $segundoFactor->reiniciar($usuario, trim((string) $request->validated('motivo_reinicio')));
 
         return redirect()->route('admin.usuarios.edit', $usuario)
             ->with('success', 'Se reinició el segundo factor de la cuenta. Deberá activarlo de nuevo al entrar.');
