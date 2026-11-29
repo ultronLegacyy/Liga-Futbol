@@ -1,18 +1,16 @@
-<!DOCTYPE html>
-<html lang="es">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Segundo factor de autenticación | Liga Municipal de Fútbol</title>
-    {{-- Mismo Tailwind por CDN que el resto del panel: el proyecto no compila assets con Vite --}}
-    <script src="https://cdn.tailwindcss.com"></script>
-</head>
-<body class="bg-gray-900 text-gray-100 min-h-screen flex items-center justify-center p-6">
+{{-- HU-082: quien ya puede operar ve la página dentro del panel, con el menú; la cuenta obligada que aún no lo activa
+     la ve aislada, sin salida al sistema hasta activarlo --}}
+@extends(! $obligado || $activo ? 'layouts.admin' : 'layouts.sin-menu')
+
+@section('title', 'Segundo factor de autenticación | Liga Municipal de Fútbol')
+@section('header', 'Segundo factor')
+
+@section('content')
     @php
         $boton = 'w-full px-4 py-3 text-sm font-semibold rounded-lg focus:outline-none focus:ring-2 focus:ring-green-400 transition';
         $errorCodigo = $errors->confirmTwoFactorAuthentication->first('code');
     @endphp
-    <main class="w-full max-w-md">
+    <div class="w-full max-w-md">
         <div class="bg-gray-800 border border-gray-700 rounded-xl p-6 sm:p-8 space-y-6">
             <div>
                 <h1 class="text-xl font-bold text-white mb-2">Segundo factor de autenticación</h1>
@@ -110,6 +108,5 @@
                 </form>
             </div>
         </div>
-    </main>
-</body>
-</html>
+    </div>
+@endsection

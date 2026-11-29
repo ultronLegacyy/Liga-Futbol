@@ -85,6 +85,24 @@ class SegundoFactorTest extends TestCase
         $this->get(route('segundo-factor.show'))->assertOk()->assertSee('Puedes proteger tu cuenta');
     }
 
+    // Quien ya puede operar ve la página dentro del panel, con «Segundo factor» marcado; la cuenta obligada sin activarlo, sin menú
+    public function test_la_pagina_va_en_el_panel_solo_si_la_cuenta_puede_operar(): void
+    {
+        $enlaceActivo = '/<a href="[^"]*\/segundo-factor" class="[^"]*bg-electrico[^"]*"\s+aria-current="page"\s*>/';
+
+        $html = (string) $this->actingAs($this->conSegundoFactor($this->usuario('Administrador General')))
+            ->get(route('segundo-factor.show'))->assertOk()->assertSee('Ver el portal público')->getContent();
+        $this->assertMatchesRegularExpression($enlaceActivo, $html);
+
+        $html = (string) $this->actingAs($this->usuario('Capturista'))->get(route('segundo-factor.show'))->assertOk()->getContent();
+        $this->assertMatchesRegularExpression($enlaceActivo, $html);
+
+        $this->actingAs($this->usuario('Tesorero'))->get(route('segundo-factor.show'))->assertOk()
+            ->assertSee('Tu cuenta tiene privilegios: para usar el sistema debes activar el segundo factor.')
+            ->assertDontSee('Ver el portal público')
+            ->assertDontSee('Menú del panel');
+    }
+
     // Activación con el QR de Fortify: un código incorrecto se rechaza en español; el correcto lo activa y da los códigos
     public function test_activa_el_segundo_factor_con_un_codigo_correcto(): void
     {
