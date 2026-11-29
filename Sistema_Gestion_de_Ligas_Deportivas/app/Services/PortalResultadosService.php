@@ -2,6 +2,10 @@
 
 namespace App\Services;
 
+use App\Models\Cancha;
+use App\Models\Categoria;
+use App\Models\CedulaArbitral;
+use App\Models\Equipo;
 use App\Models\Grupo;
 use App\Models\Jugador;
 use App\Models\Partido;
@@ -111,6 +115,71 @@ class PortalResultadosService
     }
 
     /**
+     * Últimos resultados oficiales de la temporada en curso, para la cinta de la portada.
+     *
+     * @return Collection<int, Partido>
+     */
+    public function recientes(int $limite = 6): Collection
+    {
+        return Partido::query()
+            ->whereHas('cedula', fn ($cedula) => $cedula->oficiales())
+            ->whereHas('jornada.grupo', fn ($grupo) => $grupo->whereIn('temporada_id', $this->temporadasEnCurso()))
+            ->with(['local:id,nombre', 'visitante:id,nombre', 'cedula:id,partido_id,goles_local,goles_visitante'])
+            ->orderByDesc('fecha_partido')
+            ->orderByDesc('hora_partido')
+            ->orderByDesc('id')
+            ->limit($limite)
+            ->get();
+    }
+
+    /**
+     * Goleo de la temporada en curso para la portada: la regla de HU-043 (goleadores() de cada grupo) sumada por
+     * jugador. Las temporadas cerradas no cuentan (revisión del #112).
+     *
+     * @return ColeccionBase<int, array{nombre: string, equipo: string, total: int}>
+     */
+    public function goleoTemporadaEnCurso(int $limite = 6): ColeccionBase
+    {
+        $goles = [];
+        $jugadores = [];
+
+        foreach (Grupo::query()->whereIn('temporada_id', $this->temporadasEnCurso())->get() as $grupo) {
+            foreach ($this->estadisticasGrupo->goleadores($grupo) as $fila) {
+                $id = (int) $fila['jugador']->getKey();
+                $goles[$id] = ($goles[$id] ?? 0) + $fila['goles'];
+                $jugadores[$id] = $fila['jugador'];
+            }
+        }
+
+        $filas = array_map(fn (int $id): array => [...$this->publico($jugadores[$id]), 'total' => $goles[$id], 'orden' => $this->apellidos($jugadores[$id])], array_keys($goles));
+        // Mismo orden que HU-043: más goles primero y, en empate, por apellidos
+        usort($filas, fn (array $a, array $b): int => [$b['total'], $a['orden']] <=> [$a['total'], $b['orden']]);
+
+        return collect(array_slice($filas, 0, $limite))
+            ->map(fn (array $fila): array => ['nombre' => $fila['nombre'], 'equipo' => $fila['equipo'], 'total' => $fila['total']])
+            ->values();
+    }
+
+    /**
+     * Cifras de la portada, de la temporada en curso; las canchas son de la liga, no de una temporada.
+     *
+     * @return array{equipos: int, categorias: int, jugados: int, canchas: int}
+     */
+    public function cifrasTemporadaEnCurso(): array
+    {
+        $temporadas = $this->temporadasEnCurso();
+
+        return [
+            'equipos' => Equipo::query()->whereHas('grupo', fn ($grupo) => $grupo->whereIn('temporada_id', $temporadas))->count(),
+            'categorias' => Categoria::query()->whereIn('temporada_id', $temporadas)->count(),
+            'jugados' => CedulaArbitral::query()->oficiales()
+                ->whereHas('partido.jornada.grupo', fn ($grupo) => $grupo->whereIn('temporada_id', $temporadas))
+                ->count(),
+            'canchas' => Cancha::query()->count(),
+        ];
+    }
+
+    /**
      * Temporadas en curso (estado «activa»). Las cerradas no entran en la portada.
      *
      * @return list<int>
@@ -124,4 +193,12 @@ class PortalResultadosService
             ->values()
             ->all();
     }
+
+    private function apellidos(Jugador $jugador): string
+    {
+        $persona = $jugador->persona;
+
+        return $persona === null ? '' : trim($persona->apellidos.' '.$persona->nombre);
+    }
+
 }

@@ -3,7 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Models\Categoria;
+use App\Models\CedulaArbitral;
 use App\Models\ComunicadoAsamblea;
+use App\Models\Grupo;
 use App\Models\Jornada;
 use App\Models\Jugador;
 use App\Models\Sancion;
@@ -24,6 +26,68 @@ class PortalController extends Controller
         private readonly VigenciaSancionService $vigencia,
         private readonly PortalResultadosService $resultados,
     ) {
+    }
+
+    /**
+     * Portada del portal (HAB-S7, S7-T03): el prototipo deportivo aprobado por el Product Owner con datos reales.
+     * Partidos de la semana (o de la siguiente con partidos), resultados oficiales recientes, tablas por grupo,
+     * goleo y cifras de la temporada en curso y número de personas castigadas. Solo lectura y solo lo publicado (RF-12.3, RF-12.4).
+     */
+    public function inicio(): View
+    {
+        $lunes = $this->programacion->inicioDeSemana();
+        $dias = $this->programacion->semana($lunes);
+        if ($dias->isEmpty()) {
+            $siguiente = $this->programacion->siguienteSemanaConPartidos($lunes);
+            if ($siguiente !== null) {
+                $lunes = $siguiente;
+                $dias = $this->programacion->semana($lunes);
+            }
+        }
+
+        $partidos = $dias->flatten(1)->values();
+        $marcadores = CedulaArbitral::query()
+            ->oficiales()
+            ->whereIn('partido_id', $partidos->pluck('id'))
+            ->get(['id', 'partido_id', 'goles_local', 'goles_visitante'])
+            ->keyBy('partido_id');
+
+        // La portada es de la temporada en curso: las temporadas cerradas no entran en tablas, goleo ni cifras
+        $grupos = $this->resultados->grupos(soloTemporadaEnCurso: true)->take(4)->values();
+        $boletin = $this->vigencia->obtenerBoletinCastigados();
+
+        // «Próximo»: el primer partido con fecha y hora posteriores a ahora, en la hora de la liga. Un partido de la
+        // mañana que sigue «programado» porque su cédula no se ha capturado ya no cuenta como próximo.
+        $ahora = CarbonImmutable::now(Sancion::ZONA_HORARIA);
+        $proximo = $partidos
+            ->filter(fn ($partido): bool => ! in_array($partido->estado, ['finalizado', 'cancelado', 'en juego'], true)
+                && $partido->fecha_partido !== null
+                // Sin hora cuenta como próximo solo si es de un día posterior a hoy (la tarjeta dice «hora por confirmar»)
+                && ($partido->hora_partido === null
+                    ? $partido->fecha_partido->toDateString() > $ahora->toDateString()
+                    : CarbonImmutable::parse($partido->fecha_partido->toDateString().' '.$partido->hora_partido, Sancion::ZONA_HORARIA)->greaterThan($ahora)))
+            ->sortBy(fn ($partido): string => $partido->fecha_partido->toDateString().' '.($partido->hora_partido ?? '23:59:59'))
+            ->first();
+
+        return view('portal.inicio', [
+            'lunes' => $lunes,
+            'partidos' => $partidos,
+            'marcadores' => $marcadores,
+            'proximo' => $proximo,
+            'categorias' => $partidos
+                ->map(fn ($partido) => $partido->jornada?->grupo?->categoria)
+                ->filter()
+                ->unique('id')
+                ->sortBy('nombre')
+                ->values(),
+            'grupos' => $grupos,
+            'tablas' => $grupos->mapWithKeys(fn (Grupo $grupo): array => [$grupo->id => $this->resultados->tabla($grupo)->take(5)]),
+            'recientes' => $this->resultados->recientes(),
+            'goleo' => $this->resultados->goleoTemporadaEnCurso(6),
+            // Personas distintas, igual que en /castigados
+            'castigados' => $boletin->pluck('persona_id')->filter()->unique()->count(),
+            'cifras' => $this->resultados->cifrasTemporadaEnCurso(),
+        ]);
     }
 
     // HU-062: programación semanal de partidos; ?semana=AAAA-MM-DD elige la semana (una fecha no válida muestra la actual)
