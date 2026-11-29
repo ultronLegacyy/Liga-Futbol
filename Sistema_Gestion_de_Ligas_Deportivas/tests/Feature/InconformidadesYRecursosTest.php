@@ -489,6 +489,116 @@ class InconformidadesYRecursosTest extends TestCase
     }
 
     /**
+     * Regresión de auditoría PR #122:
+     * 1) Impugnar una sanción recién emitida procede aunque el partido ocurriera hace >48h.
+     * 2) La revocación de sanción queda asentada explícitamente en el historial inmutable.
+     * 3) El vencimiento del plazo de 2.ª instancia se refleja en la vista y bloquea la apelación.
+     * 4) Una temporada cerrada vinculada directamente al grupo bloquea nuevas impugnaciones.
+     */
+    public function test_regresiones_plazo_sancion_temporada_grupo_vencimiento_y_efecto_en_historial(): void
+    {
+        // Partido disputado hace 5 días, pero sanción emitida y validada hoy
+        $this->partido->forceFill([
+            'fecha_partido' => now(RecursoInconformidad::ZONA_HORARIA)->subDays(5)->toDateString(),
+            'hora_partido' => '10:00:00',
+        ])->save();
+
+        $sancionReciente = $this->crearSancionVigenteParaClub($this->partido->local);
+        $sancionReciente->forceFill([
+            'fecha_validacion' => now()->subHours(2),
+            'publicada_en_boletin' => true,
+        ])->save();
+
+        config()->set('disciplina.plazo_presentacion_inconformidad_horas', 48);
+
+        $this->actingAs($this->delegadoLocal)
+            ->post(route('disciplina.inconformidades.store'), [
+                'sancion_id' => $sancionReciente->id,
+                'motivo_impugnacion' => 'sancion',
+                'fundamentos' => 'Se impugna la sanción recién emitida aportando evidencia documental en tiempo.',
+                'evidencia_pdf' => UploadedFile::fake()->create('ev_sancion.pdf', 60, 'application/pdf'),
+                'comprobante_fianza' => UploadedFile::fake()->create('fz_sancion.pdf', 60, 'application/pdf'),
+            ])
+            ->assertRedirect();
+
+        $inconformidad = RecursoInconformidad::query()->latest('id')->firstOrFail();
+
+        // Resolver primera instancia en contra y verificar UI + bloqueo cuando vence plazo de apelación
+        $this->actingAs($this->tribunalUser)
+            ->post(route('disciplina.inconformidades.resolver-primera', $inconformidad), [
+                'estado' => RecursoInconformidad::ESTADO_RECHAZADO,
+                'resolucion' => 'Se confirma la sanción impuesta al jugador en primera instancia.',
+            ])
+            ->assertRedirect();
+
+        $inconformidad->refresh();
+        $inconformidad->newQuery()->whereKey($inconformidad->id)->update([
+            'resuelto_en' => now()->subHours(80),
+        ]);
+
+        config()->set('disciplina.plazo_apelacion_segunda_instancia_horas', 72);
+
+        $this->actingAs($this->delegadoLocal)
+            ->get(route('disciplina.inconformidades.show', $inconformidad))
+            ->assertOk()
+            ->assertSee('Plazo de Segunda Instancia Vencido');
+
+        $this->actingAs($this->delegadoLocal)
+            ->post(route('disciplina.inconformidades.apelar', $inconformidad), [
+                'fundamentos' => 'Intento extemporáneo de recurso de segunda instancia.',
+            ])
+            ->assertSessionHasErrors(['fundamentos']);
+
+        // Segunda inconformidad admitida en primera instancia con cancelación explícita asentada en historial
+        $inconformidad2 = RecursoInconformidad::query()->create([
+            'folio' => 'INC-2026-9991',
+            'sancion_id' => $sancionReciente->id,
+            'partido_id' => $this->partido->id,
+            'expediente_id' => $sancionReciente->expediente_id,
+            'club_apelante_id' => $this->clubLocal->id,
+            'instancia' => RecursoInconformidad::INSTANCIA_PRIMERA,
+            'motivo_impugnacion' => 'sancion',
+            'fundamentos' => 'Segunda impugnación para comprobar efecto en historial al cancelar sanción.',
+            'estado' => RecursoInconformidad::ESTADO_PENDIENTE,
+            'presentado_por_usuario_id' => $this->delegadoLocal->id,
+            'presentado_en' => now(),
+        ]);
+
+        $this->actingAs($this->tribunalUser)
+            ->post(route('disciplina.inconformidades.resolver-primera', $inconformidad2), [
+                'estado' => RecursoInconformidad::ESTADO_ADMITIDO,
+                'resolucion' => 'Procede la inconformidad y queda sin efecto la sanción impugnada.',
+                'anular_sancion_vinculada' => '1',
+            ])
+            ->assertRedirect();
+
+        $sancionReciente->refresh();
+        $this->assertSame(Sancion::ESTADO_CANCELADA, $sancionReciente->estado);
+        $this->assertFalse((bool) $sancionReciente->publicada_en_boletin);
+        $entradaHistorial = HistorialRecursoInconformidad::query()
+            ->where('recurso_id', $inconformidad2->id)
+            ->where('tipo_evento', 'resolucion_primera_instancia')
+            ->firstOrFail();
+        $this->assertStringContainsString('[Efecto disciplinario] Sanción #'.$sancionReciente->id, $entradaHistorial->detalle);
+
+        // Temporada directa en grupo cerrada bloquea nuevas impugnaciones aunque categoria sea nula o distinta
+        $grupo = $this->partido->jornada->grupo;
+        $temporadaDirecta = $grupo->temporada ?? $grupo->categoria->temporada;
+        $temporadaDirecta->update(['estado' => 'cerrada']);
+        $grupo->update(['temporada_id' => $temporadaDirecta->id]);
+
+        $this->actingAs($this->delegadoLocal)
+            ->post(route('disciplina.inconformidades.store'), [
+                'sancion_id' => $sancionReciente->id,
+                'motivo_impugnacion' => 'sancion',
+                'fundamentos' => 'Intento de impugnar cuando la temporada directa del grupo cerró.',
+                'evidencia_pdf' => UploadedFile::fake()->create('ev_cerrada.pdf', 50, 'application/pdf'),
+                'comprobante_fianza' => UploadedFile::fake()->create('fz_cerrada.pdf', 50, 'application/pdf'),
+            ])
+            ->assertSessionHasErrors(['partido_id']);
+    }
+
+    /**
      * @param  class-string<\Throwable>  $exceptionClass
      */
     private function expectExceptionNotThrown(callable $fn, string $exceptionClass): void

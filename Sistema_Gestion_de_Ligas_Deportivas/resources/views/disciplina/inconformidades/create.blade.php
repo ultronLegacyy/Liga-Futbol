@@ -138,6 +138,7 @@
                         type="number"
                         step="0.01"
                         min="0.01"
+                        max="999999.99"
                         id="monto_fianza"
                         name="monto_fianza"
                         value="{{ old('monto_fianza', number_format($montoFianzaSugerido, 2, '.', '')) }}"

@@ -69,6 +69,18 @@
                 @if ($inconformidadOriginal->sancion)
                     <p><strong class="text-gray-200">Sanción vinculada:</strong> Sanción #{{ $inconformidadOriginal->sancion->id }} ({{ $inconformidadOriginal->sancion->estado }})</p>
                 @endif
+                @if ($inconformidadOriginal->expediente)
+                    <p>
+                        <strong class="text-gray-200">Expediente disciplinario:</strong>
+                        @can('view', $inconformidadOriginal->expediente)
+                            <a href="{{ route('disciplina.expedientes.show', $inconformidadOriginal->expediente) }}" class="font-mono text-emerald-300 hover:underline">
+                                {{ $inconformidadOriginal->expediente->folio ?? '#'.$inconformidadOriginal->expediente->id }}
+                            </a>
+                        @else
+                            <span class="font-mono">{{ $inconformidadOriginal->expediente->folio ?? '#'.$inconformidadOriginal->expediente->id }}</span>
+                        @endcan
+                    </p>
+                @endif
             </div>
 
             <div class="space-y-2 rounded-lg border border-gray-700 bg-gray-900/50 p-4">
@@ -140,7 +152,7 @@
 
                     <div>
                         <label for="resolucion_primera" class="block text-xs font-semibold text-gray-200 mb-1">Resolución motivada *</label>
-                        <textarea id="resolucion_primera" name="resolucion" rows="4" required minlength="15" placeholder="Fundamentación y puntos resolutivos del Tribunal de Penas..." class="w-full rounded-lg border border-gray-600 bg-gray-900 px-3 py-2 text-sm text-white focus:border-cyan-500 focus:outline-none"></textarea>
+                        <textarea id="resolucion_primera" name="resolucion" rows="4" required minlength="15" placeholder="Fundamentación y puntos resolutivos del Tribunal de Penas..." class="w-full rounded-lg border border-gray-600 bg-gray-900 px-3 py-2 text-sm text-white focus:border-cyan-500 focus:outline-none">{{ old('resolucion') }}</textarea>
                     </div>
 
                     <div class="flex justify-end">
@@ -225,7 +237,7 @@
 
                         <div>
                             <label for="resolucion_segunda" class="block text-xs font-semibold text-gray-200 mb-1">Dictamen definitivo de segunda instancia *</label>
-                            <textarea id="resolucion_segunda" name="resolucion" rows="4" required minlength="15" placeholder="Fundamentación definitiva en segunda instancia..." class="w-full rounded-lg border border-gray-600 bg-gray-900 px-3 py-2 text-sm text-white focus:border-indigo-500 focus:outline-none"></textarea>
+                            <textarea id="resolucion_segunda" name="resolucion" rows="4" required minlength="15" placeholder="Fundamentación definitiva en segunda instancia..." class="w-full rounded-lg border border-gray-600 bg-gray-900 px-3 py-2 text-sm text-white focus:border-indigo-500 focus:outline-none">{{ old('resolucion') }}</textarea>
                         </div>
 
                         <div class="flex justify-end">
@@ -239,34 +251,49 @@
         </section>
     @elseif ($inconformidadOriginal->puedeApelarseEnSegundaInstancia())
         @can('apelarSegundaInstancia', $inconformidadOriginal)
-            <section class="rounded-xl border border-amber-500/40 bg-amber-950/20 p-6 space-y-4">
-                <div>
-                    <h2 class="text-lg font-bold text-amber-200">Interponer Recurso de Segunda Instancia (HU-049)</h2>
-                    <p class="text-xs text-gray-300 mt-1">
-                        La Comisión Disciplinaria falló en contra del club. Puede apelar ante segunda instancia
-                        {{ $plazoApelacionHoras > 0 ? "dentro de las {$plazoApelacionHoras} horas configuradas." : 'conforme al reglamento vigente.' }}
+            @php($limiteApelacion = $inconformidadOriginal->fechaLimiteApelacion())
+            @if ($inconformidadOriginal->plazoApelacionVencido() && $limiteApelacion !== null)
+                <section class="rounded-xl border border-red-500/40 bg-red-950/20 p-6 space-y-2">
+                    <h2 class="text-lg font-bold text-red-200">Plazo de Segunda Instancia Vencido</h2>
+                    <p class="text-xs text-gray-300">
+                        El plazo reglamentario de {{ $plazoApelacionHoras }} horas para interponer recurso de segunda instancia venció el
+                        <strong class="text-white">{{ $limiteApelacion->format('d/m/Y H:i') }}</strong>.
                     </p>
-                </div>
-
-                <form action="{{ route('disciplina.inconformidades.apelar', $inconformidadOriginal) }}" method="POST" enctype="multipart/form-data" class="space-y-4">
-                    @csrf
+                </section>
+            @else
+                <section class="rounded-xl border border-amber-500/40 bg-amber-950/20 p-6 space-y-4">
                     <div>
-                        <label for="fundamentos_apelacion" class="block text-xs font-semibold text-gray-200 mb-1">Agravios y argumentos de apelación *</label>
-                        <textarea id="fundamentos_apelacion" name="fundamentos" rows="4" required minlength="15" placeholder="Exponga por qué solicita revocar el fallo de primera instancia..." class="w-full rounded-lg border border-gray-600 bg-gray-900 px-3 py-2 text-sm text-white focus:border-amber-500 focus:outline-none"></textarea>
+                        <h2 class="text-lg font-bold text-amber-200">Interponer Recurso de Segunda Instancia (HU-049)</h2>
+                        <p class="text-xs text-gray-300 mt-1">
+                            La Comisión Disciplinaria falló en contra del club. Puede apelar ante segunda instancia
+                            @if ($limiteApelacion !== null)
+                                hasta el <strong class="text-white">{{ $limiteApelacion->format('d/m/Y H:i') }}</strong> ({{ $plazoApelacionHoras }} horas).
+                            @else
+                                conforme al reglamento vigente.
+                            @endif
+                        </p>
                     </div>
 
-                    <div>
-                        <label for="evidencia_apelacion" class="block text-xs font-semibold text-gray-200 mb-1">Evidencia adicional (PDF, JPG o PNG, opcional)</label>
-                        <input type="file" id="evidencia_apelacion" name="evidencia_pdf" accept=".pdf,.jpg,.jpeg,.png" class="w-full rounded-lg border border-gray-600 bg-gray-900 px-3 py-2 text-sm text-gray-200">
-                    </div>
+                    <form action="{{ route('disciplina.inconformidades.apelar', $inconformidadOriginal) }}" method="POST" enctype="multipart/form-data" class="space-y-4">
+                        @csrf
+                        <div>
+                            <label for="fundamentos_apelacion" class="block text-xs font-semibold text-gray-200 mb-1">Agravios y argumentos de apelación *</label>
+                            <textarea id="fundamentos_apelacion" name="fundamentos" rows="4" required minlength="15" placeholder="Exponga por qué solicita revocar el fallo de primera instancia..." class="w-full rounded-lg border border-gray-600 bg-gray-900 px-3 py-2 text-sm text-white focus:border-amber-500 focus:outline-none">{{ old('fundamentos') }}</textarea>
+                        </div>
 
-                    <div class="flex justify-end">
-                        <button type="submit" class="rounded-lg bg-amber-600 px-4 py-2 text-sm font-semibold text-white hover:bg-amber-500">
-                            Presentar recurso de segunda instancia
-                        </button>
-                    </div>
-                </form>
-            </section>
+                        <div>
+                            <label for="evidencia_apelacion" class="block text-xs font-semibold text-gray-200 mb-1">Evidencia adicional (PDF, JPG o PNG, opcional)</label>
+                            <input type="file" id="evidencia_apelacion" name="evidencia_pdf" accept=".pdf,.jpg,.jpeg,.png" class="w-full rounded-lg border border-gray-600 bg-gray-900 px-3 py-2 text-sm text-gray-200">
+                        </div>
+
+                        <div class="flex justify-end">
+                            <button type="submit" class="rounded-lg bg-amber-600 px-4 py-2 text-sm font-semibold text-white hover:bg-amber-500">
+                                Presentar recurso de segunda instancia
+                            </button>
+                        </div>
+                    </form>
+                </section>
+            @endif
         @endcan
     @endif
 

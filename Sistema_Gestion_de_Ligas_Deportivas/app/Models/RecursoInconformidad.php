@@ -174,6 +174,23 @@ class RecursoInconformidad extends Model
             && ! $this->recursoSegundaInstancia()->exists();
     }
 
+    public function fechaLimiteApelacion(): ?\Illuminate\Support\Carbon
+    {
+        $plazoHoras = (int) config('disciplina.plazo_apelacion_segunda_instancia_horas', 72);
+        if ($plazoHoras <= 0 || $this->resuelto_en === null || ! $this->esPrimeraInstancia()) {
+            return null;
+        }
+
+        return $this->resuelto_en->copy()->timezone(self::ZONA_HORARIA)->addHours($plazoHoras);
+    }
+
+    public function plazoApelacionVencido(): bool
+    {
+        $limite = $this->fechaLimiteApelacion();
+
+        return $limite !== null && now(self::ZONA_HORARIA)->greaterThan($limite);
+    }
+
     public function etiquetaMotivo(): string
     {
         return self::ETIQUETAS_MOTIVO[$this->motivo_impugnacion] ?? $this->motivo_impugnacion;
@@ -186,15 +203,21 @@ class RecursoInconformidad extends Model
 
     public function temporadaRelacionada(): ?Temporada
     {
-        if ($this->partido !== null) {
-            return $this->partido->jornada->grupo->categoria?->temporada;
+        $partido = $this->partido;
+        if ($partido === null && $this->expediente !== null) {
+            $partido = $this->expediente->partido;
+        }
+        if ($partido === null && $this->sancion !== null) {
+            $partido = $this->sancion->expediente->partido;
         }
 
-        if ($this->expediente !== null) {
-            return $this->expediente->partido?->jornada->grupo->categoria?->temporada;
+        if ($partido === null) {
+            return null;
         }
 
-        return $this->sancion?->expediente->partido?->jornada->grupo->categoria?->temporada;
+        $grupo = $partido->jornada->grupo;
+
+        return $grupo->temporada ?? $grupo->categoria?->temporada;
     }
 
     /** @return BelongsTo<Sancion, $this> */

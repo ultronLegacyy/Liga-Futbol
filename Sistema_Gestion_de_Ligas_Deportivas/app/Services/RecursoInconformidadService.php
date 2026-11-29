@@ -100,9 +100,17 @@ class RecursoInconformidadService
                     $sancion = null;
                     $expedienteId = null;
 
+                    $partidoSolicitadoExplicito = $partidoId !== null;
+
                     if ($sancionId !== null) {
                         $sancion = Sancion::query()
-                            ->with(['expediente.partido.local', 'expediente.partido.visitante', 'expediente.partido.jornada.grupo.categoria.temporada', 'equipo'])
+                            ->with([
+                                'expediente.partido.local',
+                                'expediente.partido.visitante',
+                                'expediente.partido.jornada.grupo.temporada',
+                                'expediente.partido.jornada.grupo.categoria.temporada',
+                                'equipo',
+                            ])
                             ->lockForUpdate()
                             ->findOrFail($sancionId);
 
@@ -118,7 +126,7 @@ class RecursoInconformidadService
 
                     if ($partidoId !== null) {
                         $partido = Partido::query()
-                            ->with(['local', 'visitante', 'jornada.grupo.categoria.temporada'])
+                            ->with(['local', 'visitante', 'jornada.grupo.temporada', 'jornada.grupo.categoria.temporada'])
                             ->lockForUpdate()
                             ->findOrFail($partidoId);
 
@@ -145,15 +153,16 @@ class RecursoInconformidadService
                             ]);
                         }
 
-                        $temporada = $partido->jornada->grupo->categoria?->temporada;
+                        $grupo = $partido->jornada->grupo;
+                        $temporada = $grupo->temporada ?? $grupo->categoria?->temporada;
                         if ($temporada !== null && $temporada->estado === 'cerrada') {
                             throw ValidationException::withMessages([
                                 'partido_id' => 'La temporada del partido está cerrada: no admite nuevas inconformidades.',
                             ]);
                         }
-
-                        $this->validarPlazoPresentacion($partido);
                     }
+
+                    $this->validarPlazoPresentacion($partido, $sancion, $motivoImpugnacion, $partidoSolicitadoExplicito);
 
                     $duplicada = RecursoInconformidad::query()
                         ->where('club_apelante_id', $clubApelanteId)
@@ -255,78 +264,16 @@ class RecursoInconformidadService
         array $datos,
         User $usuario
     ): RecursoInconformidad {
-        $nuevoEstado = (string) $datos['estado'];
-        if (! in_array($nuevoEstado, [RecursoInconformidad::ESTADO_ADMITIDO, RecursoInconformidad::ESTADO_RECHAZADO], true)) {
-            throw ValidationException::withMessages([
-                'estado' => 'La resolución debe indicar si la inconformidad fue Admitida o Rechazada.',
-            ]);
-        }
-
-        $textoResolucion = trim((string) $datos['resolucion']);
-
-        return $this->auditService->conMotivo(
-            "Resolución en primera instancia de la inconformidad {$recurso->folio} ({$nuevoEstado}) (HU-048 CA2).",
-            function () use ($recurso, $nuevoEstado, $textoResolucion, $datos, $usuario): RecursoInconformidad {
-                $bloqueado = RecursoInconformidad::query()
-                    ->with(['partido.jornada.grupo.categoria.temporada', 'sancion.expediente.partido.jornada.grupo.categoria.temporada'])
-                    ->lockForUpdate()
-                    ->findOrFail($recurso->id);
-
-                if (! $bloqueado->esPrimeraInstancia()) {
-                    throw ValidationException::withMessages([
-                        'recurso' => 'Este registro corresponde a segunda instancia y debe resolverse ante la instancia superior.',
-                    ]);
-                }
-
-                if ($bloqueado->estaResuelto()) {
-                    throw ValidationException::withMessages([
-                        'estado' => 'La inconformidad ya fue resuelta y su dictamen es inmutable.',
-                    ]);
-                }
-
-                $temporada = $bloqueado->temporadaRelacionada();
-                if ($temporada !== null && $temporada->estado === 'cerrada') {
-                    throw ValidationException::withMessages([
-                        'temporada' => 'No se pueden emitir resoluciones cuando la temporada ya se encuentra cerrada.',
-                    ]);
-                }
-
-                $cargo = $usuario->getRoleNames()->first() ?? 'Tribunal de Penas';
-
-                $bloqueado->update([
-                    'estado' => $nuevoEstado,
-                    'resolucion' => $textoResolucion,
-                    'resuelto_por_usuario_id' => $usuario->id,
-                    'resuelto_por_cargo' => $cargo,
-                    'resuelto_en' => now(),
-                ]);
-
-                if (
-                    $nuevoEstado === RecursoInconformidad::ESTADO_ADMITIDO
-                    && ! empty($datos['anular_sancion_vinculada'])
-                    && $bloqueado->sancion !== null
-                    && $bloqueado->sancion->estado === Sancion::ESTADO_VIGENTE
-                ) {
-                    $bloqueado->sancion->update([
-                        'estado' => Sancion::ESTADO_CANCELADA,
-                        'publicada_en_boletin' => false,
-                    ]);
-                }
-
-                HistorialRecursoInconformidad::query()->create([
-                    'recurso_id' => $bloqueado->id,
-                    'recurso_original_id' => $bloqueado->id,
-                    'instancia' => RecursoInconformidad::INSTANCIA_PRIMERA,
-                    'tipo_evento' => 'resolucion_primera_instancia',
-                    'estado_anterior' => RecursoInconformidad::ESTADO_PENDIENTE,
-                    'estado_nuevo' => $nuevoEstado,
-                    'detalle' => $textoResolucion,
-                    'usuario_id' => $usuario->id,
-                    'rol_usuario' => $cargo,
-                ]);
-
-                return $bloqueado->fresh(['historialUnificado', 'resueltoPor']) ?? $bloqueado;
-            }
+        return $this->resolverInstancia(
+            recurso: $recurso,
+            instanciaEsperada: RecursoInconformidad::INSTANCIA_PRIMERA,
+            datos: $datos,
+            claveRevocacionSancion: 'anular_sancion_vinculada',
+            usuario: $usuario,
+            cargoPorDefecto: 'Tribunal de Penas',
+            tipoEventoHistorial: 'resolucion_primera_instancia',
+            motivoAuditoria: "Resolución en primera instancia de la inconformidad {$recurso->folio} ({$datos['estado']}) (HU-048 CA2).",
+            relacionesFrescas: ['historialUnificado', 'resueltoPor'],
         );
     }
 
@@ -348,7 +295,12 @@ class RecursoInconformidadService
                 "Interposición de recurso de segunda instancia sobre {$inconformidadOriginal->folio} (HU-049 CA1).",
                 function () use ($inconformidadOriginal, $datos, $evidenciaAdicional, $usuario, &$rutaEvidencia): RecursoInconformidad {
                     $origen = RecursoInconformidad::query()
-                        ->with(['partido.jornada.grupo.categoria.temporada', 'sancion.expediente.partido.jornada.grupo.categoria.temporada'])
+                        ->with([
+                            'partido.jornada.grupo.temporada',
+                            'partido.jornada.grupo.categoria.temporada',
+                            'sancion.expediente.partido.jornada.grupo.temporada',
+                            'sancion.expediente.partido.jornada.grupo.categoria.temporada',
+                        ])
                         ->lockForUpdate()
                         ->findOrFail($inconformidadOriginal->id);
 
@@ -384,13 +336,10 @@ class RecursoInconformidadService
                     }
 
                     $plazoApelacion = (int) config('disciplina.plazo_apelacion_segunda_instancia_horas', 72);
-                    if ($plazoApelacion > 0 && $origen->resuelto_en !== null) {
-                        $limite = $origen->resuelto_en->copy()->addHours($plazoApelacion);
-                        if (now()->greaterThan($limite)) {
-                            throw ValidationException::withMessages([
-                                'fundamentos' => "El plazo reglamentario de {$plazoApelacion} horas para apelar en segunda instancia ya venció.",
-                            ]);
-                        }
+                    if ($origen->plazoApelacionVencido()) {
+                        throw ValidationException::withMessages([
+                            'fundamentos' => "El plazo reglamentario de {$plazoApelacion} horas para apelar en segunda instancia ya venció.",
+                        ]);
                     }
 
                     if ($evidenciaAdicional instanceof UploadedFile) {
@@ -456,78 +405,16 @@ class RecursoInconformidadService
         array $datos,
         User $usuario
     ): RecursoInconformidad {
-        $nuevoEstado = (string) $datos['estado'];
-        if (! in_array($nuevoEstado, [RecursoInconformidad::ESTADO_ADMITIDO, RecursoInconformidad::ESTADO_RECHAZADO], true)) {
-            throw ValidationException::withMessages([
-                'estado' => 'La resolución de segunda instancia debe indicar Admitido o Rechazado.',
-            ]);
-        }
-
-        $textoResolucion = trim((string) $datos['resolucion']);
-
-        return $this->auditService->conMotivo(
-            "Resolución definitiva en segunda instancia del recurso {$recurso->folio} ({$nuevoEstado}) (HU-049 CA2).",
-            function () use ($recurso, $nuevoEstado, $textoResolucion, $datos, $usuario): RecursoInconformidad {
-                $bloqueado = RecursoInconformidad::query()
-                    ->with(['partido.jornada.grupo.categoria.temporada', 'sancion.expediente.partido.jornada.grupo.categoria.temporada'])
-                    ->lockForUpdate()
-                    ->findOrFail($recurso->id);
-
-                if (! $bloqueado->esSegundaInstancia()) {
-                    throw ValidationException::withMessages([
-                        'recurso' => 'Este registro corresponde a primera instancia; no puede resolverse como apelación de segunda instancia.',
-                    ]);
-                }
-
-                if ($bloqueado->estaResuelto()) {
-                    throw ValidationException::withMessages([
-                        'estado' => 'El recurso de segunda instancia ya fue resuelto y es inmutable.',
-                    ]);
-                }
-
-                $temporada = $bloqueado->temporadaRelacionada();
-                if ($temporada !== null && $temporada->estado === 'cerrada') {
-                    throw ValidationException::withMessages([
-                        'temporada' => 'No se pueden emitir resoluciones cuando la temporada ya se encuentra cerrada.',
-                    ]);
-                }
-
-                $cargo = $usuario->getRoleNames()->first() ?? 'Presidente';
-
-                $bloqueado->update([
-                    'estado' => $nuevoEstado,
-                    'resolucion' => $textoResolucion,
-                    'resuelto_por_usuario_id' => $usuario->id,
-                    'resuelto_por_cargo' => $cargo,
-                    'resuelto_en' => now(),
-                ]);
-
-                if (
-                    $nuevoEstado === RecursoInconformidad::ESTADO_ADMITIDO
-                    && ! empty($datos['revocar_sancion_vinculada'])
-                    && $bloqueado->sancion !== null
-                    && $bloqueado->sancion->estado === Sancion::ESTADO_VIGENTE
-                ) {
-                    $bloqueado->sancion->update([
-                        'estado' => Sancion::ESTADO_CANCELADA,
-                        'publicada_en_boletin' => false,
-                    ]);
-                }
-
-                HistorialRecursoInconformidad::query()->create([
-                    'recurso_id' => $bloqueado->id,
-                    'recurso_original_id' => $bloqueado->recurso_origen_id ?? $bloqueado->id,
-                    'instancia' => RecursoInconformidad::INSTANCIA_SEGUNDA,
-                    'tipo_evento' => 'resolucion_segunda_instancia',
-                    'estado_anterior' => RecursoInconformidad::ESTADO_PENDIENTE,
-                    'estado_nuevo' => $nuevoEstado,
-                    'detalle' => $textoResolucion,
-                    'usuario_id' => $usuario->id,
-                    'rol_usuario' => $cargo,
-                ]);
-
-                return $bloqueado->fresh(['recursoOrigen', 'resueltoPor']) ?? $bloqueado;
-            }
+        return $this->resolverInstancia(
+            recurso: $recurso,
+            instanciaEsperada: RecursoInconformidad::INSTANCIA_SEGUNDA,
+            datos: $datos,
+            claveRevocacionSancion: 'revocar_sancion_vinculada',
+            usuario: $usuario,
+            cargoPorDefecto: 'Presidente',
+            tipoEventoHistorial: 'resolucion_segunda_instancia',
+            motivoAuditoria: "Resolución definitiva en segunda instancia del recurso {$recurso->folio} ({$datos['estado']}) (HU-049 CA2).",
+            relacionesFrescas: ['recursoOrigen', 'resueltoPor'],
         );
     }
 
@@ -543,24 +430,28 @@ class RecursoInconformidadService
     public function obtenerExpedienteImpugnacion(RecursoInconformidad $recurso): array
     {
         $recurso->loadMissing([
-            'clubApelante',
-            'partido.local',
-            'partido.visitante',
-            'partido.jornada.grupo.categoria.temporada',
-            'expediente',
-            'sancion.persona',
-            'sancion.equipo',
-            'sancion.expediente.partido.jornada.grupo.categoria.temporada',
-            'presentadoPor',
-            'resueltoPor',
-            'recursoOrigen.clubApelante',
-            'recursoOrigen.presentadoPor',
-            'recursoOrigen.resueltoPor',
+            'recursoOrigen',
             'recursoSegundaInstancia.presentadoPor',
             'recursoSegundaInstancia.resueltoPor',
         ]);
 
         $original = $recurso->recursoOrigen ?? $recurso;
+        $original->loadMissing([
+            'clubApelante',
+            'partido.local',
+            'partido.visitante',
+            'partido.jornada.grupo.temporada',
+            'partido.jornada.grupo.categoria.temporada',
+            'expediente',
+            'sancion.persona',
+            'sancion.equipo',
+            'sancion.expediente.partido.jornada.grupo.temporada',
+            'sancion.expediente.partido.jornada.grupo.categoria.temporada',
+            'presentadoPor',
+            'resueltoPor',
+            'recursoSegundaInstancia.presentadoPor',
+            'recursoSegundaInstancia.resueltoPor',
+        ]);
         $segunda = $original->recursoSegundaInstancia;
 
         $idsRelacionados = array_values(array_filter([$original->id, $segunda?->id]));
@@ -621,7 +512,8 @@ class RecursoInconformidadService
             $query->where(function ($sub) use ($clubId): void {
                 $sub->whereHas('equipo', fn ($q) => $q->where('club_id', $clubId))
                     ->orWhereHas('expediente.partido.local', fn ($q) => $q->where('club_id', $clubId))
-                    ->orWhereHas('expediente.partido.visitante', fn ($q) => $q->where('club_id', $clubId));
+                    ->orWhereHas('expediente.partido.visitante', fn ($q) => $q->where('club_id', $clubId))
+                    ->orWhereHas('persona.inscripciones', fn ($iq) => $iq->where('estado_elegibilidad', '!=', 'Baja')->whereHas('equipo', fn ($q) => $q->where('club_id', $clubId)));
             });
         }
 
@@ -673,23 +565,160 @@ class RecursoInconformidadService
         return false;
     }
 
-    private function validarPlazoPresentacion(Partido $partido): void
-    {
+    /**
+     * Ejecuta transaccionalmente la resolución inmutable de 1.ª o 2.ª instancia y asienta historial/revocación.
+     *
+     * @param  array<string, mixed>  $datos
+     * @param  list<string>  $relacionesFrescas
+     */
+    private function resolverInstancia(
+        RecursoInconformidad $recurso,
+        string $instanciaEsperada,
+        array $datos,
+        string $claveRevocacionSancion,
+        User $usuario,
+        string $cargoPorDefecto,
+        string $tipoEventoHistorial,
+        string $motivoAuditoria,
+        array $relacionesFrescas
+    ): RecursoInconformidad {
+        $nuevoEstado = (string) ($datos['estado'] ?? '');
+        if (! in_array($nuevoEstado, [RecursoInconformidad::ESTADO_ADMITIDO, RecursoInconformidad::ESTADO_RECHAZADO], true)) {
+            throw ValidationException::withMessages([
+                'estado' => 'La resolución debe indicar si el recurso fue Admitido o Rechazado.',
+            ]);
+        }
+
+        $textoResolucion = trim((string) ($datos['resolucion'] ?? ''));
+
+        return $this->auditService->conMotivo(
+            $motivoAuditoria,
+            function () use (
+                $recurso,
+                $instanciaEsperada,
+                $nuevoEstado,
+                $textoResolucion,
+                $datos,
+                $claveRevocacionSancion,
+                $usuario,
+                $cargoPorDefecto,
+                $tipoEventoHistorial,
+                $relacionesFrescas
+            ): RecursoInconformidad {
+                $bloqueado = RecursoInconformidad::query()
+                    ->with([
+                        'partido.jornada.grupo.temporada',
+                        'partido.jornada.grupo.categoria.temporada',
+                        'expediente.partido.jornada.grupo.temporada',
+                        'expediente.partido.jornada.grupo.categoria.temporada',
+                        'sancion.expediente.partido.jornada.grupo.temporada',
+                        'sancion.expediente.partido.jornada.grupo.categoria.temporada',
+                    ])
+                    ->lockForUpdate()
+                    ->findOrFail($recurso->id);
+
+                if ($bloqueado->instancia !== $instanciaEsperada) {
+                    throw ValidationException::withMessages([
+                        'recurso' => 'Este registro no corresponde a la instancia indicada para resolución.',
+                    ]);
+                }
+
+                if ($bloqueado->estaResuelto()) {
+                    throw ValidationException::withMessages([
+                        'estado' => 'Este registro ya fue resuelto y su dictamen es inmutable.',
+                    ]);
+                }
+
+                $temporada = $bloqueado->temporadaRelacionada();
+                if ($temporada !== null && $temporada->estado === 'cerrada') {
+                    throw ValidationException::withMessages([
+                        'temporada' => 'No se pueden emitir resoluciones cuando la temporada ya se encuentra cerrada.',
+                    ]);
+                }
+
+                $cargo = $usuario->getRoleNames()->first() ?? $cargoPorDefecto;
+
+                $bloqueado->update([
+                    'estado' => $nuevoEstado,
+                    'resolucion' => $textoResolucion,
+                    'resuelto_por_usuario_id' => $usuario->id,
+                    'resuelto_por_cargo' => $cargo,
+                    'resuelto_en' => now(),
+                ]);
+
+                $detalleHistorial = $textoResolucion;
+                if (
+                    $nuevoEstado === RecursoInconformidad::ESTADO_ADMITIDO
+                    && ! empty($datos[$claveRevocacionSancion])
+                    && $bloqueado->sancion !== null
+                    && $bloqueado->sancion->estado === Sancion::ESTADO_VIGENTE
+                ) {
+                    $bloqueado->sancion->update([
+                        'estado' => Sancion::ESTADO_CANCELADA,
+                        'publicada_en_boletin' => false,
+                    ]);
+
+                    $detalleHistorial .= "\n\n[Efecto disciplinario] Sanción #{$bloqueado->sancion->id} cancelada y retirada del boletín oficial.";
+                }
+
+                HistorialRecursoInconformidad::query()->create([
+                    'recurso_id' => $bloqueado->id,
+                    'recurso_original_id' => $bloqueado->recurso_origen_id ?? $bloqueado->id,
+                    'instancia' => $instanciaEsperada,
+                    'tipo_evento' => $tipoEventoHistorial,
+                    'estado_anterior' => RecursoInconformidad::ESTADO_PENDIENTE,
+                    'estado_nuevo' => $nuevoEstado,
+                    'detalle' => $detalleHistorial,
+                    'usuario_id' => $usuario->id,
+                    'rol_usuario' => $cargo,
+                ]);
+
+                return $bloqueado->fresh($relacionesFrescas) ?? $bloqueado;
+            }
+        );
+    }
+
+    private function validarPlazoPresentacion(
+        ?Partido $partido,
+        ?Sancion $sancion,
+        string $motivoImpugnacion,
+        bool $partidoSolicitadoExplicito
+    ): void {
         $plazoHoras = (int) config('disciplina.plazo_presentacion_inconformidad_horas', 48);
-        if ($plazoHoras <= 0 || $partido->fecha_partido === null) {
+        if ($plazoHoras <= 0) {
             return;
         }
 
-        $hora = is_string($partido->hora_partido) && trim($partido->hora_partido) !== ''
-            ? substr(trim($partido->hora_partido), 0, 8)
-            : '23:59:59';
+        // Cuando se impugna una sanción recién dictaminada/validada (aunque el partido ocurriera antes),
+        // se toma la fecha de emisión/validación de la sanción si es posterior al encuentro.
+        $fechaReferencia = null;
 
-        $fechaPartido = Carbon::parse($partido->fecha_partido->toDateString().' '.$hora, RecursoInconformidad::ZONA_HORARIA);
-        $limite = $fechaPartido->copy()->addHours($plazoHoras);
+        if ($partido !== null && $partido->fecha_partido !== null) {
+            $hora = is_string($partido->hora_partido) && trim($partido->hora_partido) !== ''
+                ? substr(trim($partido->hora_partido), 0, 8)
+                : '23:59:59';
 
+            $fechaReferencia = Carbon::parse($partido->fecha_partido->toDateString().' '.$hora, RecursoInconformidad::ZONA_HORARIA);
+        }
+
+        if ($sancion !== null && ($motivoImpugnacion === 'sancion' || ! $partidoSolicitadoExplicito)) {
+            $emisionSancion = ($sancion->fecha_validacion ?? $sancion->created_at)?->copy()->timezone(RecursoInconformidad::ZONA_HORARIA);
+            if ($emisionSancion !== null && ($fechaReferencia === null || $emisionSancion->greaterThan($fechaReferencia))) {
+                $fechaReferencia = $emisionSancion;
+            }
+        }
+
+        if ($fechaReferencia === null) {
+            return;
+        }
+
+        $limite = $fechaReferencia->copy()->addHours($plazoHoras);
         if (now(RecursoInconformidad::ZONA_HORARIA)->greaterThan($limite)) {
+            $campoError = $partidoSolicitadoExplicito || $sancion === null ? 'partido_id' : 'sancion_id';
+            $sujeto = $campoError === 'partido_id' ? 'al partido' : 'a la sanción';
+
             throw ValidationException::withMessages([
-                'partido_id' => "El plazo reglamentario de {$plazoHoras} horas posteriores al partido para presentar la inconformidad ya venció.",
+                $campoError => "El plazo reglamentario de {$plazoHoras} horas posteriores {$sujeto} para presentar la inconformidad ya venció.",
             ]);
         }
     }
