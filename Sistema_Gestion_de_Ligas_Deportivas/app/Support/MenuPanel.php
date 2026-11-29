@@ -11,6 +11,7 @@ use App\Models\Equipo;
 use App\Models\ExpedienteDisciplinario;
 use App\Models\Jugador;
 use App\Models\Persona;
+use App\Models\RecursoInconformidad;
 use App\Models\Sancion;
 use App\Models\Temporada;
 use App\Models\User;
@@ -88,6 +89,7 @@ class MenuPanel
             'Disciplina' => [
                 [$usuario->can('viewAny', ExpedienteDisciplinario::class), 'Expedientes disciplinarios', 'disciplina.expedientes.index', 'disciplina.expedientes.*', 'mazo', 'Expedientes, audiencias y resoluciones.'],
                 [$usuario->can('verBoletin', Sancion::class), 'Boletín de castigados', 'disciplina.boletin.index', 'disciplina.boletin.*', 'alerta', 'Sanciones vigentes y su publicación.'],
+                [$usuario->can('viewAny', RecursoInconformidad::class), 'Inconformidades y recursos', 'disciplina.inconformidades.index', 'disciplina.inconformidades.*', 'papel', 'Inconformidades con fianza y apelaciones de segunda instancia.'],
             ],
             'Finanzas' => [
                 [$usuario->can('viewAny', CargoFinanciero::class), 'Cuotas y cargos', 'cargos.index', 'cargos.*', 'monedas', 'Cuotas, cargos y pagos.'],
