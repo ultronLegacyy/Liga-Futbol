@@ -421,6 +421,197 @@
             border: 1px solid #e3f29a;
         }
 
+        }
+
+        .hero-texto { position: relative; z-index: 1; }
+        .hero-texto p { margin: 0; max-width: 30rem; font-size: 1.0625rem; color: #e6ebff; }
+
+        /* Ilustración: balón con camiseta sobre estelas de velocidad. SVG y CSS, sin imágenes ni filtros */
+        .arte {
+            position: relative;
+            display: none;
+            height: 11rem;
+            pointer-events: none;
+        }
+
+        .estelas {
+            position: absolute;
+            inset: 28% -30% 18% -10%;
+            transform: rotate(-9deg) skewX(-14deg);
+            background: repeating-linear-gradient(180deg, transparent 0 10px, rgba(124, 198, 255, .85) 10px 14px, transparent 14px 24px, rgba(255, 255, 255, .5) 24px 26px, transparent 26px 36px, rgba(255, 90, 79, .55) 36px 40px, transparent 42px 52px);
+            -webkit-mask-image: linear-gradient(90deg, transparent, #000 35%, #000 80%, transparent);
+            mask-image: linear-gradient(90deg, transparent, #000 35%, #000 80%, transparent);
+        }
+
+        .balon { position: absolute; left: 22%; top: 6%; width: 62%; aspect-ratio: 1; }
+        .camiseta { position: absolute; right: 4%; top: -4%; width: 34%; transform: rotate(14deg); }
+        .sombra-balon { position: absolute; left: 30%; bottom: 0; width: 46%; height: 1.25rem; border-radius: 50%; background: radial-gradient(rgba(0, 0, 0, .3), transparent 70%); }
+
+        /* Tarjetas de cristal sobre la ilustración, con datos reales de la página */
+        .vidrio {
+            position: absolute;
+            z-index: 2;
+            display: flex;
+            align-items: center;
+            gap: .75rem;
+            padding: .875rem 1.125rem;
+            border: 1px solid rgba(255, 255, 255, .3);
+            border-radius: 1.25rem;
+            /* Fondo marino translúcido: el texto blanco se lee aunque la tarjeta pase sobre el balón */
+            background: rgba(8, 26, 82, .62);
+            color: var(--blanco);
+            box-shadow: 0 20px 40px -22px rgba(0, 0, 0, .5);
+            pointer-events: auto;
+        }
+
+        .vidrio p { margin: 0; }
+        .vidrio b { display: block; font-size: .9375rem; }
+        .vidrio span { font-size: .8125rem; color: #fff; }
+        .vidrio .icono { display: grid; place-items: center; flex: none; width: 2.5rem; height: 2.5rem; border-radius: .875rem; background: var(--lima); color: var(--tinta); font-weight: 900; }
+        .vidrio-1 { left: 0; bottom: 8%; }
+        .vidrio-2 { right: 0; bottom: 34%; }
+
+        .cifras {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            margin: 0;
+            border-top: 1px solid rgba(255, 255, 255, .2);
+        }
+
+        .cifras div { padding: 1rem 0 1.25rem; }
+        .cifras dd { margin: 0; font-family: var(--display); font-weight: 900; font-style: italic; font-size: 2.25rem; line-height: 1; }
+        .cifras dt { margin-top: .375rem; font-size: .75rem; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: #fff; }
+
+        /* Cinta fija con los partidos de la semana (decorativa, aria-hidden). No se anima para no tener movimiento
+           de más de 5 s sin forma de pausarlo con teclado (WCAG 2.2.2). */
+        .cinta {
+            overflow: hidden;
+            margin-top: 1rem;
+            border-radius: 999px;
+            background: var(--lima);
+            color: var(--tinta);
+            font-weight: 800;
+            white-space: nowrap;
+            -webkit-mask-image: linear-gradient(90deg, #000 88%, transparent);
+            mask-image: linear-gradient(90deg, #000 88%, transparent);
+        }
+
+        .cinta ul { display: inline-flex; gap: 2.5rem; margin: 0; padding: .75rem 1.25rem; list-style: none; }
+        .cinta li { display: inline-flex; align-items: center; gap: .5rem; }
+        .cinta li::after { content: "●"; margin-left: 2.5rem; font-size: .5rem; color: var(--navy); }
+        .cinta small { padding: .125rem .5rem; border-radius: 999px; background: var(--navy); color: var(--lima); font-size: .6875rem; letter-spacing: .08em; text-transform: uppercase; }
+
+        /*
+         * Movimiento e interacción solo con CSS (RNF-04: sin JavaScript) y solo con transform u opacity, que mueve
+         * la tarjeta gráfica sin repintar. Todo se apaga con prefers-reduced-motion (RNF-13).
+         */
+        @media (prefers-reduced-motion: no-preference) {
+            .balon { animation: flotar 5s ease-in-out infinite; }
+            .camiseta { animation: flotar-camiseta 6s ease-in-out infinite; }
+            .estelas { animation: correr-estelas 2.4s linear infinite; }
+            .punto { position: relative; }
+            .punto::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: var(--lima); animation: latido 1.8s ease-out 2; }
+
+            /* La portada solo se desliza (sin opacidad) para no retrasar el LCP */
+            .hero-texto > * { animation: deslizar .7s cubic-bezier(.2, .8, .2, 1) both; }
+            .hero-texto > :nth-child(2) { animation-delay: .06s; }
+            .hero-texto > :nth-child(3) { animation-delay: .12s; }
+            .hero-texto > :nth-child(n+4) { animation-delay: .18s; }
+            .arte { animation: aparecer .9s .15s cubic-bezier(.2, .8, .2, 1) both; }
+
+            /* Al bajar, cada tarjeta sube con un desliz suave (navegadores con scroll-driven animations) */
+            @supports (animation-timeline: view()) {
+                .revela, .tarjeta { animation: subir linear both; animation-timeline: view(); animation-range: entry 0% entry 40%; }
+            }
+        }
+
+        @keyframes flotar { 50% { transform: translateY(-14px); } }
+        @keyframes flotar-camiseta { 50% { transform: rotate(9deg) translateY(-10px); } }
+        @keyframes correr-estelas { from { translate: -6% 0; } to { translate: 4% 0; } }
+        @keyframes girar { to { transform: rotate(360deg); } }
+        @keyframes latido { from { transform: scale(1); opacity: .7; } to { transform: scale(3); opacity: 0; } }
+        /* Solo transform: el contenido nunca queda invisible si el navegador no anima */
+        @keyframes subir { from { transform: translateY(28px) scale(.97); } to { transform: none; } }
+        @keyframes deslizar { from { transform: translateY(14px); } to { transform: none; } }
+        @keyframes entrar { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
+        @keyframes aparecer { from { opacity: 0; transform: scale(.85) rotate(-8deg); } to { opacity: 1; transform: none; } }
+
+        /* Respuesta al usuario: tarjetas que se elevan, flechas que avanzan y botones que se hunden al tocar */
+        .tarjeta, .chips a, .navegacion a, .pregunta summary { transition: translate .25s cubic-bezier(.2, .8, .2, 1), scale .15s, box-shadow .25s, background-color .2s, color .2s; }
+        /* translate y scale son propiedades aparte de transform, así no chocan con la animación de entrada */
+        .tarjeta:hover, .tarjeta:focus-within { translate: 0 -4px; box-shadow: 0 22px 40px -18px rgba(11, 26, 92, .35); }
+        .chips a:active, .navegacion a:active { scale: .96; }
+        .flecha { display: inline-block; transition: transform .25s; }
+        a:hover .flecha, a:focus-visible .flecha { transform: translateX(4px); }
+        a:hover .flecha-atras, a:focus-visible .flecha-atras { transform: translateX(-4px); }
+
+        /* Preguntas frecuentes plegables (details/summary, accesibles con teclado) */
+        .preguntas { display: grid; gap: .75rem; margin: 0; padding: 0; list-style: none; }
+        .pregunta { border-radius: 1.25rem; background: var(--tarjeta); box-shadow: var(--sombra); }
+        .pregunta summary { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 56px; padding: 1rem 1.25rem; font-weight: 700; cursor: pointer; list-style: none; border-radius: 1.25rem; }
+        .pregunta summary::-webkit-details-marker { display: none; }
+        .pregunta summary::after { content: "+"; display: grid; place-items: center; flex: none; width: 2rem; height: 2rem; border-radius: 50%; background: var(--suave); color: var(--royal-oscuro); font-size: 1.25rem; transition: transform .25s, background-color .2s; }
+        .pregunta[open] summary::after { transform: rotate(45deg); background: var(--lima); color: var(--tinta); }
+        .pregunta summary:hover { background: var(--suave); }
+        .pregunta p { margin: 0; padding: 0 1.25rem 1.25rem; color: var(--texto-secundario); }
+        .centrado { text-align: center; }
+        .etiqueta-seccion { margin: 3rem 0 0; color: var(--royal-oscuro); font-size: .75rem; font-weight: 800; letter-spacing: .2em; text-transform: uppercase; }
+        .centrado .seccion-titulo { margin-top: .5rem; }
+
+        /* La cabecera se compacta al bajar (scroll-driven, sin JavaScript) */
+        @supports (animation-timeline: scroll()) {
+            @media (prefers-reduced-motion: no-preference) {
+                .cabecera { animation: compactar linear both; animation-timeline: scroll(); animation-range: 0 120px; }
+                @keyframes compactar { to { box-shadow: 0 10px 30px -18px rgba(11, 26, 92, .35); } }
+            }
+        }
+
+        /* Componentes compartidos del portal */
+        .seccion-titulo {
+            margin: 2.25rem 0 1rem;
+            font-size: 1.75rem;
+        }
+
+        .chips {
+            display: flex;
+            flex-wrap: wrap;
+            gap: .5rem;
+            margin: 0;
+            padding: 0;
+            list-style: none;
+        }
+
+        .chips a {
+            display: inline-flex;
+            align-items: center;
+            gap: .375rem;
+            min-height: 44px;
+            padding: 0 1.125rem;
+            border: 1.5px solid rgba(255, 255, 255, .55);
+            border-radius: 999px;
+            font-size: .9375rem;
+            font-weight: 700;
+            text-decoration: none;
+        }
+
+        .chips a:hover, .chips a[aria-current="page"] { background: var(--lima); color: var(--tinta); border-color: var(--lima); }
+
+        .tarjeta {
+            border: 1px solid var(--borde);
+            border-radius: 1.5rem;
+            background: var(--tarjeta);
+            box-shadow: var(--sombra);
+            overflow: hidden;
+        }
+
+        .aviso {
+            margin: 1.5rem 0;
+            padding: 1.125rem 1.25rem;
+            border-radius: 1.25rem;
+            background: #fbffe6;
+            border: 1px solid #e3f29a;
+        }
+
         .aviso p { margin: 0 0 .5rem; font-weight: 600; }
         .aviso ul { margin: 0; padding-left: 1.25rem; }
         .aviso li + li { margin-top: .25rem; }
@@ -556,6 +747,7 @@
                 <a href="{{ route('portal.programacion') }}">Programación</a>
                 <a href="{{ route('portal.castigados') }}">Castigados</a>
             </nav>
+            <a href="{{ route('portal.programacion') }}">Programación</a>
         </div>
     </footer>
 </body>
