@@ -28,8 +28,10 @@ use App\Http\Controllers\JugadorController;
 use App\Http\Controllers\PagoController;
 use App\Http\Controllers\PartidoController;
 use App\Http\Controllers\PersonaController;
+use App\Http\Controllers\MiClubController;
 use App\Http\Controllers\PanelController;
 use App\Http\Controllers\PortalController;
+use App\Http\Controllers\PreferenciaEquipoController;
 use App\Http\Controllers\RecuperacionContrasenaController;
 use App\Http\Controllers\RegistroCorreoController;
 use App\Http\Controllers\ReporteFinancieroController;
@@ -94,6 +96,8 @@ Route::middleware(['auth'])->group(function () {
 
         // HAB-S7 (S7-T02): inicio del panel por rol, con las tarjetas de lo que cada rol puede hacer (IU-02)
         Route::get('/panel', [PanelController::class, 'inicio'])->name('panel.inicio');
+        // HAB-S7 (S7-T05): «Mi club» para el Presidente del Club, el Delegado y el Jugador
+        Route::get('/mi-club', [MiClubController::class, 'show'])->name('mi-club');
 
         // Rutas de temporadas deportivas y reglas (Merge de develop)
         Route::resource('temporadas', TemporadaController::class);
@@ -171,15 +175,27 @@ Route::middleware(['auth'])->group(function () {
             ->whereNumber('grupo')
             ->name('grupos.liguilla.rondas');
 
-        // Generación automática de rol regular y enfrentamientos (HU-032, RF-07.1)
+        // Generación automática de rol regular y enfrentamientos (HU-032, RF-07.1) y motor de programación horaria (HU-074, HU-033, RF-07.2, RF-07.3)
         Route::get('/grupos/{grupo}/generar-rol', [GeneradorEnfrentamientosController::class, 'configurar'])
             ->name('grupos.generar-rol');
+        Route::get('/grupos/{grupo}/preferencias', [PreferenciaEquipoController::class, 'edit'])
+            ->whereNumber('grupo')
+            ->name('grupos.preferencias.edit');
+        Route::put('/grupos/{grupo}/preferencias', [PreferenciaEquipoController::class, 'update'])
+            ->whereNumber('grupo')
+            ->name('grupos.preferencias.update');
         Route::post('/grupos/{grupo}/previsualizar-rol', [GeneradorEnfrentamientosController::class, 'previsualizar'])
             ->name('grupos.previsualizar-rol');
         Route::post('/grupos/{grupo}/confirmar-rol', [GeneradorEnfrentamientosController::class, 'confirmar'])
             ->name('grupos.confirmar-rol');
+        Route::post('/grupos/{grupo}/asignar-horarios', [GeneradorEnfrentamientosController::class, 'asignarHorariosGrupo'])
+            ->name('grupos.asignar-horarios');
         Route::post('/jornadas/{jornada}/generar-partidos', [GeneradorEnfrentamientosController::class, 'generarJornada'])
             ->name('jornadas.generar-partidos');
+        Route::post('/jornadas/{jornada}/asignar-horarios', [GeneradorEnfrentamientosController::class, 'asignarHorariosJornada'])
+            ->name('jornadas.asignar-horarios');
+        Route::post('/temporadas/{temporada}/asignar-horarios-masivo', [GeneradorEnfrentamientosController::class, 'asignarHorariosTemporada'])
+            ->name('temporadas.asignar-horarios-masivo');
 
         // Alta manual, reprogramación, gestión de estados e historial de partidos (HU-027, HU-029, HU-031, RF-06.1, RF-06.3, RF-06.4, RF-06.6)
         Route::get('/partidos/{partido}/reprogramar', [PartidoController::class, 'formularioReprogramar'])
