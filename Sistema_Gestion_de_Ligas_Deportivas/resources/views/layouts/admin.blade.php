@@ -86,6 +86,12 @@
         </nav>
 
         <div class="space-y-1 border-t border-white/10 p-3">
+            {{-- HU-082: activar el segundo factor o ver los códigos de recuperación --}}
+            @php($segundoFactorActivo = request()->routeIs('segundo-factor.*'))
+            <a href="{{ route('segundo-factor.show') }}" class="flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm {{ $segundoFactorActivo ? 'bg-electrico text-white shadow-lg shadow-electrico/30' : 'text-gray-200 hover:bg-white/10 hover:text-white' }}" @if ($segundoFactorActivo) aria-current="page" @endif>
+                <svg viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ $iconos['llave'] }}"/></svg>
+                Segundo factor
+            </a>
             <a href="{{ route('portal.programacion') }}" class="flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm text-gray-200 hover:bg-white/10 hover:text-white">
                 <svg viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ $iconos['portal'] }}"/></svg>
                 Ver el portal público
