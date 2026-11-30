@@ -20,6 +20,7 @@ use App\Models\Jugador;
 use App\Models\Pago;
 use App\Models\Partido;
 use App\Models\Persona;
+use App\Models\RecursoInconformidad;
 use App\Models\Sancion;
 use App\Models\TarjetonDigital;
 use App\Models\Temporada;
@@ -44,6 +45,7 @@ use App\Policies\JugadorPolicy;
 use App\Policies\PagoPolicy;
 use App\Policies\PartidoPolicy;
 use App\Policies\PersonaPolicy;
+use App\Policies\RecursoInconformidadPolicy;
 use App\Policies\SancionPolicy;
 use App\Policies\TarjetonDigitalPolicy;
 use App\Policies\TemporadaPolicy;
@@ -98,6 +100,7 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(ExpedienteDisciplinario::class, ExpedienteDisciplinarioPolicy::class);
         Gate::policy(AudienciaDisciplinaria::class, AudienciaDisciplinariaPolicy::class);
         Gate::policy(Sancion::class, SancionPolicy::class);
+        Gate::policy(RecursoInconformidad::class, RecursoInconformidadPolicy::class);
 
         RateLimiter::for('jugador-vinculacion', fn (Request $request): Limit => Limit::perMinute(5)
             ->by(($request->user()?->getAuthIdentifier() ?? 'anonimo').'|'.$request->ip())

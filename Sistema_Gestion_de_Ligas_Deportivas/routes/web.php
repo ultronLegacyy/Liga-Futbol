@@ -34,6 +34,7 @@ use App\Http\Controllers\PortalController;
 use App\Http\Controllers\PropuestaAscensoDescensoController;
 use App\Http\Controllers\PreferenciaEquipoController;
 use App\Http\Controllers\RecuperacionContrasenaController;
+use App\Http\Controllers\RecursoInconformidadController;
 use App\Http\Controllers\RegistroCorreoController;
 use App\Http\Controllers\SegundoFactorController;
 use App\Http\Controllers\ReporteFinancieroController;
@@ -348,6 +349,32 @@ Route::middleware(['auth'])->group(function () {
         Route::post('/disciplina/sanciones/{sancion}/despublicar', [BoletinCastigadosController::class, 'despublicar'])
             ->whereNumber('sancion')
             ->name('disciplina.sanciones.despublicar');
+
+        // Inconformidades de primera instancia (HU-048) y recursos de segunda instancia (HU-049 / RF-10.5)
+        Route::get('/disciplina/inconformidades', [RecursoInconformidadController::class, 'index'])
+            ->name('disciplina.inconformidades.index');
+        Route::get('/disciplina/inconformidades/crear', [RecursoInconformidadController::class, 'create'])
+            ->name('disciplina.inconformidades.create');
+        Route::post('/disciplina/inconformidades', [RecursoInconformidadController::class, 'store'])
+            ->name('disciplina.inconformidades.store');
+        Route::get('/disciplina/inconformidades/{recurso}', [RecursoInconformidadController::class, 'show'])
+            ->whereNumber('recurso')
+            ->name('disciplina.inconformidades.show');
+        Route::post('/disciplina/inconformidades/{recurso}/resolver-primera', [RecursoInconformidadController::class, 'resolverPrimera'])
+            ->whereNumber('recurso')
+            ->name('disciplina.inconformidades.resolver-primera');
+        Route::post('/disciplina/inconformidades/{recurso}/apelar', [RecursoInconformidadController::class, 'apelar'])
+            ->whereNumber('recurso')
+            ->name('disciplina.inconformidades.apelar');
+        Route::post('/disciplina/inconformidades/{recurso}/resolver-segunda', [RecursoInconformidadController::class, 'resolverSegunda'])
+            ->whereNumber('recurso')
+            ->name('disciplina.inconformidades.resolver-segunda');
+        Route::get('/disciplina/inconformidades/{recurso}/evidencia', [RecursoInconformidadController::class, 'evidencia'])
+            ->whereNumber('recurso')
+            ->name('disciplina.inconformidades.evidencia');
+        Route::get('/disciplina/inconformidades/{recurso}/fianza', [RecursoInconformidadController::class, 'fianza'])
+            ->whereNumber('recurso')
+            ->name('disciplina.inconformidades.fianza');
 
         Route::get('/partidos/{partido}/arbitro', [ArbitroController::class, 'editarAsignacion'])
             ->name('partidos.arbitro.edit');

@@ -232,6 +232,28 @@ class VigenciaSancionService
     }
 
     /**
+     * Cancela y retira del boletín oficial una sanción vigente al resolverse un recurso favorable (HU-048 / HU-049).
+     */
+    public function cancelarSancionPorRecurso(Sancion $sancion, string $motivo): bool
+    {
+        return $this->auditService->conMotivo($motivo, function () use ($sancion): bool {
+            $bloqueada = Sancion::query()
+                ->lockForUpdate()
+                ->find($sancion->id);
+
+            if (! $bloqueada instanceof Sancion || ! $bloqueada->estaVigente()) {
+                return false;
+            }
+
+            $bloqueada->estado = Sancion::ESTADO_CANCELADA;
+            $bloqueada->publicada_en_boletin = false;
+            $bloqueada->save();
+
+            return true;
+        });
+    }
+
+    /**
      * Obtiene las sanciones vigentes activas para el boletín de castigados (HU-046 Criterios 2 y 3, RNF-44, PO #45).
      *
      * Usa la misma vigencia que scopeInhabilitantes() en hora de Ciudad de México para excluir
