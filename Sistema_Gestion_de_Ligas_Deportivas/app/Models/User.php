@@ -75,6 +75,21 @@ class User extends Authenticatable
         ];
     }
 
+    // HU-082 (decisión 2 de Daniel): roles con privilegios que deben tener el segundo factor. El Tribunal de Penas es la
+    // «Comisión Disciplinaria» de la ERS. Los demás roles pueden activarlo si quieren
+    public const ROLES_CON_SEGUNDO_FACTOR = ['Administrador General', 'Tribunal de Penas', 'Tesorero', 'Secretario', 'Programador de Partidos'];
+
+    public function requiereSegundoFactor(): bool
+    {
+        return $this->hasAnyRole(self::ROLES_CON_SEGUNDO_FACTOR);
+    }
+
+    // Obligado y sin el segundo factor confirmado: solo puede activarlo
+    public function debeActivarSegundoFactor(): bool
+    {
+        return $this->requiereSegundoFactor() && ! $this->hasEnabledTwoFactorAuthentication();
+    }
+
     /** @return BelongsTo<Club, $this> */
     public function club(): BelongsTo
     {
@@ -141,8 +156,13 @@ class User extends Authenticatable
             return route('canchas.index');
         }
 
-        // Árbitro en Campo y Comisión Arbitral: padrón de colegiados arbitrales
-        if ($this->hasRole('Comisión Arbitral') || $this->hasRole('Árbitro en Campo')) {
+        // HAB-S7 (S7-T04): el Árbitro en Campo empieza en «Mis partidos», donde abre y captura sus cédulas
+        if ($this->hasRole('Árbitro en Campo') && ! $this->hasRole('Comisión Arbitral')) {
+            return route('cedulas.mis-partidos');
+        }
+
+        // Comisión Arbitral: padrón de colegiados arbitrales
+        if ($this->hasRole('Comisión Arbitral')) {
             return route('arbitros.index');
         }
 
