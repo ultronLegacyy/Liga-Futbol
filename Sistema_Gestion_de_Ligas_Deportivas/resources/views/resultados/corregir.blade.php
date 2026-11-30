@@ -43,10 +43,16 @@
         <span class="block text-xs text-gray-400">Validó {{ $cedula->validadaPor?->name ?? 'sin dato' }} el {{ $cedula->validada_en?->format('d/m/Y H:i') }}.</span>
     </p>
 
+    @if ($motivoBloqueo)
+        <p class="rounded-lg border border-amber-500/30 bg-amber-500/10 p-4 text-sm text-amber-200" data-sin-formulario>{{ $motivoBloqueo }}</p>
+    @else
     <form method="POST" action="{{ route('resultados.corregir.update', $cedula->id) }}" class="space-y-4"
         onsubmit="return confirm('¿Corregir el resultado? Quedará en la bitácora y se recalculará la tabla de posiciones.');">
         @csrf
         @method('PUT')
+        {{-- Marcador que se ve ahora: si otro usuario lo corrige mientras tanto, no se pisa su corrección --}}
+        <input type="hidden" name="goles_local_visto" value="{{ $cedula->goles_local }}">
+        <input type="hidden" name="goles_visitante_visto" value="{{ $cedula->goles_visitante }}">
 
         <fieldset class="flex flex-wrap items-end gap-4">
             <legend class="mb-2 text-sm font-medium text-gray-200">Marcador corregido</legend>
@@ -65,7 +71,7 @@
 
         <div>
             <label for="motivo" class="block mb-1 text-sm font-medium text-gray-200">Motivo de la corrección</label>
-            <textarea id="motivo" name="motivo" rows="3" required minlength="10" maxlength="1000"
+            <textarea id="motivo" name="motivo" rows="3" required minlength="3" maxlength="1000"
                 class="w-full rounded-lg bg-gray-900 border border-gray-600 text-white p-3 focus:outline-none focus:ring-2 focus:ring-green-400">{{ is_string(old('motivo')) ? old('motivo') : '' }}</textarea>
             <p class="mt-1 text-xs text-gray-400">Obligatorio. Queda en la bitácora con tu usuario, la fecha y hora, la IP y el marcador anterior y el nuevo.</p>
         </div>
@@ -75,9 +81,11 @@
         </button>
     </form>
 
+    @endif
+
     <section aria-labelledby="titulo-correcciones" class="space-y-3">
         <h3 id="titulo-correcciones" class="text-lg font-semibold text-white">Correcciones anteriores</h3>
-        @if ($historial->isEmpty())
+        @if ($historial === [])
             <p class="text-sm text-gray-400">Este resultado no se ha corregido.</p>
         @else
             <x-table caption="Correcciones del resultado">
@@ -90,20 +98,12 @@
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-gray-700">
-                    @foreach ($historial as $registro)
-                        @php
-                            $antes = is_array($registro->valores_anteriores) ? $registro->valores_anteriores : [];
-                            $despues = is_array($registro->valores_nuevos) ? $registro->valores_nuevos : [];
-                        @endphp
+                    @foreach ($historial as $fila)
                         <tr>
-                            <td class="px-4 py-3 whitespace-nowrap">{{ $registro->created_at?->timezone(\App\Services\GestionJugadorService::ZONA_HORARIA)->format('d/m/Y H:i') }}</td>
-                            <td class="px-4 py-3">{{ $registro->usuario?->name ?? 'Sistema' }}</td>
-                            <td class="px-4 py-3 font-mono">
-                                {{ $antes['goles_local'] ?? $cedula->goles_local }} - {{ $antes['goles_visitante'] ?? $cedula->goles_visitante }}
-                                →
-                                {{ $despues['goles_local'] ?? $cedula->goles_local }} - {{ $despues['goles_visitante'] ?? $cedula->goles_visitante }}
-                            </td>
-                            <td class="px-4 py-3">{{ $registro->motivo }}</td>
+                            <td class="px-4 py-3 whitespace-nowrap">{{ $fila['registro']->created_at?->timezone(\App\Services\GestionJugadorService::ZONA_HORARIA)->format('d/m/Y H:i') }}</td>
+                            <td class="px-4 py-3">{{ $fila['registro']->usuario?->name ?? 'Sistema' }}</td>
+                            <td class="px-4 py-3 font-mono" data-correccion>{{ $fila['antes'][0] }} - {{ $fila['antes'][1] }} → {{ $fila['despues'][0] }} - {{ $fila['despues'][1] }}</td>
+                            <td class="px-4 py-3">{{ $fila['registro']->motivo }}</td>
                         </tr>
                     @endforeach
                 </tbody>

@@ -3,11 +3,15 @@
 namespace Tests\Feature;
 
 use App\Models\AuditoriaLog;
+use App\Models\FaseTorneo;
+use App\Models\LlaveLiguilla;
 use App\Models\TablaPosicion;
 use App\Models\TablaPosicionJornada;
 use App\Models\User;
+use App\Services\CorreccionResultadoService;
 use Database\Seeders\RoleAndPermissionSeeder;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Tests\Concerns\CreaGrupoConResultados;
 use Tests\TestCase;
@@ -106,11 +110,18 @@ class CorreccionResultadoTest extends TestCase
             ->assertSee('Quien capturó o cerró la cédula no puede corregir su resultado');
         $this->actingAs($this->administrador)->get(route('resultados.corregir.edit', $cedula->id))->assertForbidden();
 
+        $cedula->forceFill(['capturada_por_id' => null, 'cerrada_por_id' => $this->administrador->id])->save();
+        $this->actingAs($this->administrador)
+            ->put(route('resultados.corregir.update', $cedula->id), $datos)
+            ->assertForbidden()
+            ->assertSee('Quien capturó o cerró la cédula no puede corregir su resultado');
+
         foreach (['Capturista', 'Programador de Partidos', 'Secretario'] as $rol) {
+            $this->actingAs($this->usuario($rol))->get(route('resultados.corregir.edit', $cedula->id))->assertForbidden();
             $this->actingAs($this->usuario($rol))
                 ->put(route('resultados.corregir.update', $cedula->id), $datos)
                 ->assertForbidden()
-                ->assertSee('Solo el Administrador General puede corregir un resultado ya validado.');
+                ->assertSee('No tienes permiso para corregir resultados validados.');
         }
 
         $this->assertSame([2, 1], [$cedula->refresh()->goles_local, $cedula->goles_visitante]);
@@ -147,6 +158,101 @@ class CorreccionResultadoTest extends TestCase
         $this->actingAs($this->administrador)
             ->get(route('resultados.index'))
             ->assertSee('href="'.route('resultados.corregir.edit', $cedula->id).'"', false);
+    }
+
+    // Revisión, obligatorio 1: las copias por jornada se rehacen con las reglas con que se hicieron, no con las vigentes
+    public function test_las_copias_se_rehacen_con_las_reglas_de_su_momento(): void
+    {
+        [$grupo, $e] = $this->grupoConEquipos(['A', 'B']);
+        $cedula = $this->resultado($grupo, 1, $e['A'], 3, 0, $e['B']);
+        $this->resultado($grupo, 2, $e['A'], 1, 0, $e['B']);
+        $this->reglas($grupo->temporada, [2, 1, 0], ['diferencia_goles'], version: 2);
+
+        $this->actingAs($this->administrador)
+            ->put(route('resultados.corregir.update', $cedula->id), ['goles_local' => 3, 'goles_visitante' => 1, 'motivo' => 'Faltó un gol del visitante']);
+
+        $copias = TablaPosicionJornada::query()->where('equipo_id', $e['A']->id)->orderBy('pj')->get(['pj', 'puntos', 'regla_version', 'gc']);
+        $this->assertSame([[1, 3, 1, 1], [2, 6, 1, 1]], $copias->map(fn ($c) => [$c->pj, $c->puntos, $c->regla_version, $c->gc])->all());
+    }
+
+    // Revisión, obligatorio 2: con las llaves de liguilla ya generadas, la corrección se bloquea con un mensaje claro
+    public function test_con_la_liguilla_generada_no_se_corrige(): void
+    {
+        [$grupo, $e] = $this->grupoConEquipos(['A', 'B']);
+        $cedula = $this->resultado($grupo, 1, $e['A'], 2, 1, $e['B']);
+        $fase = FaseTorneo::create(['temporada_id' => $grupo->temporada_id, 'tipo' => FaseTorneo::LIGUILLA]);
+        LlaveLiguilla::create(['fase_id' => $fase->id, 'grupo_id' => $grupo->id, 'orden' => 1, 'equipo_local_id' => $e['A']->id, 'lugar_local' => 1, 'equipo_visitante_id' => $e['B']->id, 'lugar_visitante' => 2]);
+
+        $this->actingAs($this->administrador)
+            ->from(route('resultados.corregir.edit', $cedula->id))
+            ->put(route('resultados.corregir.update', $cedula->id), ['goles_local' => 0, 'goles_visitante' => 1, 'motivo' => 'Corrección después de la liguilla'])
+            ->assertSessionHasErrors(['goles_local' => 'Ya se generaron las llaves de liguilla de este grupo: corregir un resultado de la fase regular cambiaría la clasificación. Lo debe decidir la Liga antes de corregirlo.']);
+
+        $this->assertSame([2, 1], [$cedula->refresh()->goles_local, $cedula->goles_visitante]);
+    }
+
+    // Revisión, obligatorio 3: el historial muestra el marcador real de cada corrección aunque solo cambie un lado
+    public function test_el_historial_muestra_el_marcador_real_de_cada_correccion(): void
+    {
+        [$grupo, $e] = $this->grupoConEquipos(['A', 'B']);
+        $cedula = $this->resultado($grupo, 1, $e['A'], 3, 0, $e['B']);
+        $this->actingAs($this->administrador);
+        $this->put(route('resultados.corregir.update', $cedula->id), ['goles_local' => 3, 'goles_visitante' => 1, 'motivo' => 'Gol del visitante']);
+        $this->put(route('resultados.corregir.update', $cedula->id), ['goles_local' => 4, 'goles_visitante' => 1, 'motivo' => 'Gol del local']);
+
+        $this->get(route('resultados.corregir.edit', $cedula->id))
+            ->assertOk()
+            ->assertSeeInOrder(['3 - 1 → 4 - 1', 'Gol del local', '3 - 0 → 3 - 1', 'Gol del visitante'])
+            ->assertDontSee('4 - 0 → 4 - 1');
+    }
+
+    // Recomendado: si otro usuario corrigió mientras tanto, no se pisa su corrección
+    public function test_no_pisa_una_correccion_hecha_mientras_tanto(): void
+    {
+        [$grupo, $e] = $this->grupoConEquipos(['A', 'B']);
+        $cedula = $this->resultado($grupo, 1, $e['A'], 2, 1, $e['B']);
+        $cedula->forceFill(['goles_local' => 5])->save();
+
+        $this->actingAs($this->administrador)
+            ->from(route('resultados.corregir.edit', $cedula->id))
+            ->put(route('resultados.corregir.update', $cedula->id), ['goles_local' => 0, 'goles_visitante' => 0, 'motivo' => 'Corrección sobre dato viejo', 'goles_local_visto' => 2, 'goles_visitante_visto' => 1])
+            ->assertSessionHasErrors('goles_local');
+
+        $this->assertSame([5, 1], [$cedula->refresh()->goles_local, $cedula->goles_visitante]);
+    }
+
+    // Recomendado: temporada cerrada (en el servicio y sin formulario en la pantalla) y resultado sin validar sin formulario
+    public function test_temporada_cerrada_y_resultado_sin_validar_no_muestran_formulario(): void
+    {
+        [$grupo, $e] = $this->grupoConEquipos(['A', 'B']);
+        $sinValidar = $this->resultado($grupo, 1, $e['A'], 1, 0, $e['B'], validar: false);
+        $this->actingAs($this->administrador)
+            ->get(route('resultados.corregir.edit', $sinValidar->id))
+            ->assertOk()
+            ->assertSee('Este resultado todavía no es oficial')
+            ->assertDontSee('Guardar corrección');
+
+        $oficial = $this->resultado($grupo, 2, $e['B'], 1, 0, $e['A']);
+        $grupo->temporada->update(['estado' => 'cerrada']);
+        $this->get(route('resultados.corregir.edit', $oficial->id))->assertSee('La temporada de este partido está cerrada')->assertDontSee('Guardar corrección');
+        $this->from(route('resultados.corregir.edit', $oficial->id))
+            ->put(route('resultados.corregir.update', $oficial->id), ['goles_local' => 0, 'goles_visitante' => 0, 'motivo' => 'Corrección en temporada cerrada'])
+            ->assertSessionHasErrors(['goles_local' => 'La temporada de este partido está cerrada: sus resultados solo se consultan.']);
+    }
+
+    // Recomendado: la corrección bloquea la cédula antes de leerla
+    public function test_la_correccion_bloquea_la_cedula(): void
+    {
+        [$grupo, $e] = $this->grupoConEquipos(['A', 'B']);
+        $cedula = $this->resultado($grupo, 1, $e['A'], 2, 1, $e['B']);
+        $consultas = [];
+        DB::listen(function ($consulta) use (&$consultas): void {
+            $consultas[] = strtolower($consulta->sql);
+        });
+
+        app(CorreccionResultadoService::class)->corregir($cedula, 1, 1, 'Prueba del bloqueo');
+
+        $this->assertNotEmpty(array_filter($consultas, fn (string $sql): bool => str_contains($sql, 'from `cedulas_arbitrales`') && str_contains($sql, 'for update')));
     }
 
     private function usuario(string $rol): User

@@ -26,7 +26,11 @@ class CorregirResultadoRequest extends FormRequest
         return [
             'goles_local' => ['bail', 'required', 'integer', 'min:0', 'max:99'],
             'goles_visitante' => ['bail', 'required', 'integer', 'min:0', 'max:99'],
-            'motivo' => ['bail', 'required', 'string', 'min:10', 'max:1000'],
+            // Mismo mínimo que los demás motivos del sistema (BajaJugadorRequest, ActualizarPermisosRolRequest)
+            'motivo' => ['bail', 'required', 'string', 'min:3', 'max:1000'],
+            // Marcador que se vio al abrir la corrección, para no pisar otra corrección hecha mientras tanto
+            'goles_local_visto' => ['bail', 'nullable', 'integer', 'min:0'],
+            'goles_visitante_visto' => ['bail', 'nullable', 'integer', 'min:0'],
         ];
     }
 

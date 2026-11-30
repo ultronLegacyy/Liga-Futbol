@@ -143,7 +143,7 @@ class CedulaArbitralPolicy
     public function corregirResultado(User $usuario, CedulaArbitral $cedula): Response
     {
         if (! $usuario->can('resultados.validar')) {
-            return Response::deny('Solo el Administrador General puede corregir un resultado ya validado.');
+            return Response::deny('No tienes permiso para corregir resultados validados.');
         }
 
         $loCapturo = in_array((int) $usuario->getKey(), [(int) $cedula->capturada_por_id, (int) $cedula->cerrada_por_id], true);

@@ -54,9 +54,17 @@ class ResultadoController extends Controller
 
         $cedula->load(['partido.local:id,nombre', 'partido.visitante:id,nombre', 'partido.jornada.grupo.categoria:id,nombre', 'validadaPor:id,name']);
 
+        // Recomendado: la pantalla abre, pero sin formulario, si el resultado no se puede corregir
+        $motivoBloqueo = match (true) {
+            ! $cedula->esOficial() => 'Este resultado todavía no es oficial: se revisa antes de validarlo, no aquí.',
+            (bool) $cedula->partido?->jornada?->grupo?->estaCerrado() => 'La temporada de este partido está cerrada: sus resultados solo se consultan.',
+            default => null,
+        };
+
         return view('resultados.corregir', [
             'cedula' => $cedula,
             'historial' => $correccion->historial($cedula),
+            'motivoBloqueo' => $motivoBloqueo,
         ]);
     }
 
@@ -64,7 +72,10 @@ class ResultadoController extends Controller
     public function corregir(CorregirResultadoRequest $request, CedulaArbitral $cedula, CorreccionResultadoService $correccion): RedirectResponse
     {
         $datos = $request->validated();
-        $correccion->corregir($cedula, (int) $datos['goles_local'], (int) $datos['goles_visitante'], (string) $datos['motivo']);
+        $visto = isset($datos['goles_local_visto'], $datos['goles_visitante_visto'])
+            ? [(int) $datos['goles_local_visto'], (int) $datos['goles_visitante_visto']]
+            : null;
+        $correccion->corregir($cedula, (int) $datos['goles_local'], (int) $datos['goles_visitante'], (string) $datos['motivo'], $visto);
 
         return redirect()
             ->route('resultados.corregir.edit', $cedula->id)
