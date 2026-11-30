@@ -160,18 +160,18 @@ class CedulaService
             }
 
             $asistio = (bool) ($datos['asistio'] ?? $fila->asistio);
+            $esCapitan = (bool) ($datos['es_capitan'] ?? $fila->es_capitan);
 
             // HU-021: en la rama infantil solo se alinea a quien cumple, según su CURP, la edad de la categoría
             // HU-047 / RF-10.4: Bloqueo de alineación si el jugador cuenta con sanción deportiva vigente (IU-05)
-            if ($asistio) {
+            // HU-019: también el capitán, que firma la cédula (HU-075), aunque no se marque su asistencia
+            if ($asistio || $esCapitan) {
                 $jugadorInstancia = $fila->jugador()->firstOrFail();
                 $this->reglaEdad->validarAlineacion($jugadorInstancia);
                 $this->controlSanciones->validarAlineacionJugador($jugadorInstancia, $bloqueada->partido);
                 // HU-019: el resto de la elegibilidad (padrón, cuota, registro, categoría); no verificado nunca se habilita
                 $this->elegibilidad->exigirHabilitado($jugadorInstancia, $bloqueada->partido);
             }
-
-            $esCapitan = (bool) ($datos['es_capitan'] ?? $fila->es_capitan);
 
             if ($esCapitan) {
                 $bloqueada->alineaciones()
@@ -254,6 +254,10 @@ class CedulaService
             if (! $bloqueada->alineaciones()->where('jugador_id', $jugadorId)->exists()) {
                 throw ValidationException::withMessages(['jugador_id' => 'El jugador no pertenece a los equipos de este partido.']);
             }
+
+            // HU-019: un gol o una tarjeta cuentan como participación (ValidacionCedulaService), así que el jugador
+            // debe estar habilitado, igual que al marcar su asistencia
+            $this->elegibilidad->exigirHabilitado(Jugador::query()->findOrFail($jugadorId), $bloqueada->partido);
 
             $this->quitarFirmas($bloqueada);
 

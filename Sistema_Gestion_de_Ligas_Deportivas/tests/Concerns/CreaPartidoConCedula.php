@@ -49,8 +49,8 @@ trait CreaPartidoConCedula
         // Tres jugadores activos, uno suspendido y una baja (que no entra en la alineación)
         foreach (['Activo', 'Activo', 'Activo', 'Suspendido', 'Baja'] as $indice => $estado) {
             $persona = Persona::factory()->create(['nombre' => 'Jugador '.($indice + 1), 'apellidos' => 'Equipo '.$this->consecutivo]);
-            // Registro completo, como lo deja el formulario de HU-016: con fotografía y comprobante (HU-019 lo revisa)
-            foreach (['Foto', 'Comprobante'] as $tipo) {
+            // Registro completo, como lo deja el formulario de HU-016: fotografía, comprobante e identificación (HU-019 lo revisa)
+            foreach (['Foto', 'Comprobante', 'INE'] as $tipo) {
                 $persona->documentos()->create([
                     'tipo' => $tipo,
                     'disco' => 'private',

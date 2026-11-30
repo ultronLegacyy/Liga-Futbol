@@ -11,10 +11,10 @@ use Throwable;
 /**
  * HU-019 (RF-04.4, RNF-02, RNF-43): elegibilidad de un jugador antes de participar. Junta en un solo lugar las
  * reglas que ya existen en el sistema y devuelve, para cada bloqueo, el motivo y la regla que lo origina (CA1):
- * - estado del padrón «Suspendido» o «Baja» (HU-018);
+ * - estado del padrón distinto de «Activo»: «Suspendido», «Baja» o «Inelegible» (HU-018);
  * - sanción deportiva vigente del Tribunal de Penas (HU-047, ControlSancionesDeportivasService);
  * - cuota de inscripción pendiente o vencida en la temporada (HU-050/HU-051);
- * - registro incompleto: sin la fotografía o el comprobante de domicilio que pide el registro (HU-016);
+ * - registro incompleto: sin la fotografía, el comprobante de domicilio o una identificación (INE o CURP) (HU-016);
  * - categoría no permitida: edad de la rama infantil (HU-021) o más de una categoría arriba de otra inscripción
  *   suya en la misma temporada (regla de salto de ReglaSaltoCategoriaService).
  * Si faltan datos para decidir o algo falla, queda «no verificado» y nunca se habilita (CA3, RNF-43).
@@ -27,12 +27,16 @@ class ElegibilidadJugadorService
 
     public const NO_VERIFICADO = 'no_verificado';
 
-    // Documentos que el formulario de registro exige (StoreJugadorRequest, HU-016)
+    // Documentos que el formulario de registro exige (StoreJugadorRequest, HU-016): fotografía, comprobante y una
+    // identificación, que puede ser la INE o la CURP
     public const DOCUMENTOS_OBLIGATORIOS = ['Foto' => 'la fotografía', 'Comprobante' => 'el comprobante de domicilio'];
+
+    public const DOCUMENTOS_IDENTIFICACION = ['INE', 'CURP'];
 
     public function __construct(
         private readonly ControlSancionesDeportivasService $sanciones,
         private readonly ReglaEdadCategoriaService $reglaEdad,
+        private readonly ReglaSaltoCategoriaService $reglaSalto,
     ) {
     }
 
@@ -61,6 +65,8 @@ class ElegibilidadJugadorService
             ];
 
             return ['estado' => $motivos === [] ? self::HABILITADO : self::BLOQUEADO, 'motivos' => $motivos];
+        } catch (SinDatosParaVerificar $faltante) {
+            return $this->noVerificado('Faltan datos para verificar la elegibilidad: '.$faltante->getMessage().'.');
         } catch (Throwable $error) {
             report($error);
 
@@ -118,10 +124,13 @@ class ElegibilidadJugadorService
      */
     private function estadoDelPadron(Jugador $jugador): array
     {
+        // Solo «Activo» participa: cualquier otro estado del padrón bloquea, del lado seguro (RNF-43)
         return match ($jugador->estado_elegibilidad) {
+            'Activo' => [],
             'Suspendido' => [['motivo' => 'El jugador está suspendido en el padrón.', 'regla' => 'HU-018 · estado del jugador']],
             'Baja' => [['motivo' => 'El jugador está dado de baja.', 'regla' => 'HU-017 · baja del jugador']],
-            default => [],
+            'Inelegible' => [['motivo' => 'El jugador está marcado como inelegible en el padrón.', 'regla' => 'HU-018 · estado del jugador']],
+            default => [['motivo' => 'El jugador no está activo en el padrón ('.$jugador->estado_elegibilidad.').', 'regla' => 'HU-018 · estado del jugador']],
         };
     }
 
@@ -146,10 +155,14 @@ class ElegibilidadJugadorService
         // datosFaltantes() ya confirmó que hay equipo con categoría
         $temporadaId = $jugador->equipo->temporada_id ?? $jugador->equipo->grupo?->temporada_id;
 
+        if ($temporadaId === null) {
+            throw new SinDatosParaVerificar('la temporada del equipo, para revisar la cuota');
+        }
+
         $pendiente = CargoFinanciero::query()
             ->where('persona_id', $jugador->persona_id)
             ->where('concepto', 'Inscripcion')
-            ->when($temporadaId !== null, fn ($consulta) => $consulta->where('temporada_id', $temporadaId))
+            ->where('temporada_id', $temporadaId)
             ->whereIn('estado', ['Pendiente', 'Vencido'])
             ->exists();
 
@@ -166,6 +179,10 @@ class ElegibilidadJugadorService
     {
         $tipos = $jugador->persona?->documentos->pluck('tipo')->all() ?? [];
         $faltan = array_values(array_diff_key(self::DOCUMENTOS_OBLIGATORIOS, array_flip($tipos)));
+
+        if (array_intersect(self::DOCUMENTOS_IDENTIFICACION, $tipos) === []) {
+            $faltan[] = 'la identificación (INE o CURP)';
+        }
 
         return $faltan === [] ? [] : [[
             'motivo' => 'Registro incompleto: falta '.implode(' y ', $faltan).'.',
@@ -187,24 +204,33 @@ class ElegibilidadJugadorService
         }
 
         $categoria = $jugador->equipo?->grupo?->categoria;
-        $temporadaId = $categoria?->temporada_id;
 
-        // Otra inscripción vigente de la persona en la misma temporada, en una categoría más de un nivel abajo
-        $origen = Jugador::query()
+        // Otra inscripción vigente de la persona en la misma temporada: la regla de salto de una categoría la decide
+        // ReglaSaltoCategoriaService, la misma que se usa al inscribir y transferir (HU-012, HU-017)
+        $otras = Jugador::query()
             ->where('persona_id', $jugador->persona_id)
             ->whereKeyNot($jugador->getKey())
             ->where('estado_elegibilidad', '!=', 'Baja')
-            ->whereHas('equipo.grupo.categoria', fn ($consulta) => $consulta
-                ->where('temporada_id', $temporadaId)
-                ->where('jerarquia_salto', '<', (int) $categoria?->jerarquia_salto - 1))
-            ->with('equipo.grupo.categoria:id,nombre,jerarquia_salto')
-            ->first();
+            ->whereHas('equipo.grupo.categoria', fn ($consulta) => $consulta->where('temporada_id', $categoria?->temporada_id))
+            ->with('equipo.grupo.categoria')
+            ->get();
 
-        if ($origen !== null) {
-            $motivos[] = [
-                'motivo' => 'Juega en una categoría superior a la permitida: está inscrito en «'.$origen->equipo?->grupo?->categoria?->nombre.'» y solo puede subir una categoría.',
-                'regla' => 'RF-04.4 · salto de una categoría',
-            ];
+        foreach ($otras as $otra) {
+            $origen = $otra->equipo?->grupo?->categoria;
+
+            if ($origen === null || $categoria === null) {
+                continue;
+            }
+
+            try {
+                $this->reglaSalto->validar($origen, $categoria);
+            } catch (ValidationException) {
+                $motivos[] = [
+                    'motivo' => 'Juega en una categoría superior a la permitida: está inscrito en «'.$origen->nombre.'» y solo puede subir una categoría.',
+                    'regla' => 'RF-04.4 · salto de una categoría',
+                ];
+                break;
+            }
         }
 
         return $motivos;

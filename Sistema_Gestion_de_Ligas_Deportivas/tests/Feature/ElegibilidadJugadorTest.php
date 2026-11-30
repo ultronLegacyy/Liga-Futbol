@@ -39,36 +39,64 @@ class ElegibilidadJugadorTest extends TestCase
         $this->elegibilidad = app(ElegibilidadJugadorService::class);
     }
 
-    // CA2 (RNF-02): los cuatro casos de la historia, y el habilitado, dan el resultado correcto
+    // CA2 (RNF-02): cada caso con su propio jugador, para que cada regla bloquee sola; el habilitado sale habilitado
     public function test_cada_caso_da_el_resultado_correcto(): void
     {
-        $this->assertSame(ElegibilidadJugadorService::HABILITADO, $this->elegibilidad->evaluar($this->activo())['estado']);
+        [$habilitado, $conCuota, $sinComprobante, $sinIdentificacion, $enSuperior, $vencida] = $this->activos(6);
+        $this->assertSame(ElegibilidadJugadorService::HABILITADO, $this->elegibilidad->evaluar($habilitado)['estado']);
 
         $casos = [
             'suspendido' => [$this->suspendido(), 'HU-018 · estado del jugador'],
-            'cuota pendiente' => [$this->conCuota('Pendiente'), 'RF-13.1 · HU-050/HU-051 cuota cubierta'],
-            'registro incompleto' => [$this->sinComprobante(), 'HU-016 · documentos obligatorios del registro'],
-            'categoría superior' => [$this->enCategoriaSuperior(), 'RF-04.4 · salto de una categoría'],
+            'inelegible' => [$this->conEstado($habilitado, 'Inelegible'), 'HU-018 · estado del jugador'],
+            'cuota pendiente' => [$this->conCuota($conCuota, 'Pendiente'), 'RF-13.1 · HU-050/HU-051 cuota cubierta'],
+            'cuota vencida' => [$this->conCuota($vencida, 'Vencido'), 'RF-13.1 · HU-050/HU-051 cuota cubierta'],
+            'sin comprobante' => [$this->sinDocumento($sinComprobante, ['Comprobante']), 'HU-016 · documentos obligatorios del registro'],
+            'sin identificación' => [$this->sinDocumento($sinIdentificacion, ['INE', 'CURP']), 'HU-016 · documentos obligatorios del registro'],
+            'categoría superior' => [$this->enCategoriaSuperior($enSuperior), 'RF-04.4 · salto de una categoría'],
         ];
 
         foreach ($casos as $caso => [$jugador, $regla]) {
             $resultado = $this->elegibilidad->evaluar($jugador);
             $this->assertSame(ElegibilidadJugadorService::BLOQUEADO, $resultado['estado'], "Caso {$caso}");
-            $this->assertContains($regla, array_column($resultado['motivos'], 'regla'), "Caso {$caso}");
+            $this->assertSame([$regla], array_column($resultado['motivos'], 'regla'), "Caso {$caso}: solo bloquea su propia regla");
         }
+
+        $this->assertStringContainsString('falta la identificación (INE o CURP)', $this->elegibilidad->evaluar($sinIdentificacion)['motivos'][0]['motivo']);
+    }
+
+    // Revisión, obligatorio 3: un gol o una tarjeta, y el capitán, también exigen que el jugador esté habilitado
+    public function test_un_no_elegible_no_anota_ni_es_capitan(): void
+    {
+        $cedula = app(CedulaService::class)->abrir($this->partido);
+        $jugador = $this->sinDocumento($this->activo(), ['Comprobante']);
+
+        foreach ([
+            fn () => app(CedulaService::class)->registrarEvento($cedula, ['jugador_id' => $jugador->id, 'tipo' => 'Gol', 'minuto' => 10], (string) Str::uuid()),
+            fn () => app(CedulaService::class)->guardarAlineacion($cedula, $jugador->id, ['es_capitan' => true], (string) Str::uuid()),
+        ] as $intento) {
+            try {
+                $intento();
+                $this->fail('Un jugador no elegible participó en la cédula.');
+            } catch (ValidationException $error) {
+                $this->assertStringContainsString('Registro incompleto', (string) collect($error->errors())->flatten()->first());
+            }
+        }
+
+        $this->assertSame(0, $cedula->eventos()->count());
+        $this->assertFalse((bool) $cedula->alineaciones()->where('jugador_id', $jugador->id)->value('es_capitan'));
     }
 
     // CA2: con la cuota ya pagada el jugador sí está habilitado
     public function test_con_la_cuota_cubierta_esta_habilitado(): void
     {
-        $this->assertSame(ElegibilidadJugadorService::HABILITADO, $this->elegibilidad->evaluar($this->conCuota('Pagado'))['estado']);
+        $this->assertSame(ElegibilidadJugadorService::HABILITADO, $this->elegibilidad->evaluar($this->conCuota($this->activo(), 'Pagado'))['estado']);
     }
 
     // CA1: al intentar alinearlo se bloquea y se muestra el motivo y la regla que lo origina
     public function test_al_alinearlo_se_bloquea_con_motivo_y_regla(): void
     {
         $cedula = app(CedulaService::class)->abrir($this->partido);
-        $jugador = $this->sinComprobante();
+        $jugador = $this->sinDocumento($this->activo(), ['Comprobante']);
 
         try {
             app(CedulaService::class)->guardarAlineacion($cedula, $jugador->id, ['asistio' => true], (string) Str::uuid());
@@ -164,9 +192,29 @@ class ElegibilidadJugadorTest extends TestCase
         return Jugador::query()->where('equipo_id', $this->partido->equipo_local_id)->where('estado_elegibilidad', 'Suspendido')->firstOrFail();
     }
 
-    private function conCuota(string $estado): Jugador
+    /**
+     * @return list<Jugador>
+     */
+    private function activos(int $cuantos): array
     {
-        $jugador = $this->activo();
+        return Jugador::query()
+            ->whereIn('equipo_id', [$this->partido->equipo_local_id, $this->partido->equipo_visitante_id])
+            ->where('estado_elegibilidad', 'Activo')
+            ->orderBy('id')
+            ->limit($cuantos)
+            ->get()
+            ->all();
+    }
+
+    private function conEstado(Jugador $jugador, string $estado): Jugador
+    {
+        $jugador->update(['estado_elegibilidad' => $estado]);
+
+        return $jugador;
+    }
+
+    private function conCuota(Jugador $jugador, string $estado): Jugador
+    {
         $equipo = $jugador->equipo;
 
         CargoFinanciero::create([
@@ -182,18 +230,19 @@ class ElegibilidadJugadorTest extends TestCase
         return $jugador;
     }
 
-    private function sinComprobante(): Jugador
+    /**
+     * @param  list<string>  $tipos
+     */
+    private function sinDocumento(Jugador $jugador, array $tipos): Jugador
     {
-        $jugador = $this->activo();
-        $jugador->persona->documentos()->where('tipo', 'Comprobante')->delete();
+        $jugador->persona->documentos()->whereIn('tipo', $tipos)->delete();
 
         return $jugador;
     }
 
     // Inscrito en una categoría de nivel 1 y también en el equipo del partido, de nivel 3: sube dos categorías
-    private function enCategoriaSuperior(): Jugador
+    private function enCategoriaSuperior(Jugador $jugador): Jugador
     {
-        $jugador = $this->activo();
         $grupoPartido = $jugador->equipo->grupo;
         $grupoPartido->categoria->update(['jerarquia_salto' => 3]);
 

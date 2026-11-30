@@ -578,9 +578,9 @@ class DatabaseSeeder extends Seeder
                     'updated_at' => $now,
                 ]);
 
-                // HU-019: registro completo (fotografía y comprobante, como pide HU-016) para que la demo pueda alinearlos.
+                // HU-019: registro completo (fotografía, comprobante e identificación, como pide HU-016) para que la demo pueda alinearlos.
                 // Son rutas de ejemplo: la demo no descarga estos archivos
-                foreach (['Foto', 'Comprobante'] as $tipoDocumento) {
+                foreach (['Foto', 'Comprobante', 'INE'] as $tipoDocumento) {
                     DB::table('documentos_persona')->insert([
                         'persona_id' => $personaDemoId,
                         'tipo' => $tipoDocumento,
