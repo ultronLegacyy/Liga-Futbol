@@ -3,7 +3,6 @@
 namespace App\Services;
 
 use App\Models\Grupo;
-use App\Models\Partido;
 use App\Models\PropuestaAscensoDescenso;
 use App\Models\ReglaTemporada;
 use App\Models\User;
@@ -22,6 +21,7 @@ class PropuestaAscensoDescensoService
     public function __construct(
         private readonly AuditService $auditoria,
         private readonly TablaPosicionesService $tablas,
+        private readonly FaseRegularService $faseRegular,
     ) {
     }
 
@@ -47,19 +47,8 @@ class PropuestaAscensoDescensoService
             $problemas[] = 'Las reglas de la temporada no tienen equipos que asciendan ni que desciendan.';
         }
 
-        // Cierre del grupo: ningún partido pendiente (los cancelados no cuentan) y al menos un resultado oficial
-        $partidos = Partido::query()
-            ->whereHas('jornada', fn ($jornada) => $jornada->where('grupo_id', $grupo->id))
-            ->where('estado', '!=', Partido::ESTADO_CANCELADO)
-            ->with('cedula:id,partido_id,estado,validada_en')
-            ->get(['id', 'jornada_id', 'estado']);
-        $pendientes = $partidos->filter(fn (Partido $partido): bool => ! ($partido->cedula?->esOficial() ?? false))->count();
-
-        if ($partidos->isEmpty()) {
-            $problemas[] = 'El grupo no tiene partidos con resultado oficial.';
-        } elseif ($pendientes > 0) {
-            $problemas[] = "La temporada del grupo no ha terminado: faltan {$pendientes} partido(s) con resultado oficial.";
-        }
+        // Fin de la fase regular: la misma regla que usa la liguilla (FaseRegularService, decisión de Daniel del 23/11)
+        array_push($problemas, ...$this->faseRegular->problemas($grupo));
 
         $tabla = $this->tablas->calcular($grupo, $regla);
         $total = count($tabla);

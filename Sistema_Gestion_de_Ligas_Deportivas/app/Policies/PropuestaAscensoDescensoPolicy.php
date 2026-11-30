@@ -7,7 +7,7 @@ use App\Models\User;
 use Illuminate\Auth\Access\Response;
 
 /**
- * HU-057: generar propuestas de ascenso y descenso. Mismo rol que la liguilla (HU-055, D-043): quien puede modificar
+ * HU-057: generar propuestas de ascenso y descenso. Mismo rol que la liguilla (decisión de Daniel del 23/11, HU-055): quien puede modificar
  * la temporada (Presidente y Administrador General), nunca en una temporada cerrada. El rol queda por confirmar.
  */
 class PropuestaAscensoDescensoPolicy

@@ -2,11 +2,13 @@
 
 namespace Tests\Feature;
 
+use App\Models\AuditoriaLog;
 use App\Models\Grupo;
 use App\Models\PropuestaAscensoDescenso;
 use App\Models\User;
 use Database\Seeders\RoleAndPermissionSeeder;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Tests\Concerns\CreaGrupoConResultados;
 use Tests\TestCase;
@@ -119,8 +121,81 @@ class PropuestaAscensoDescensoTest extends TestCase
         $this->actingAs($this->usuario('Administrador General'))->post(route('grupos.ascenso-descenso.store', $this->grupo))->assertSessionHasNoErrors();
 
         $this->grupo->temporada->update(['estado' => 'cerrada']);
-        $this->actingAs($this->usuario('Presidente'))->post(route('grupos.ascenso-descenso.store', $this->grupo))->assertForbidden();
+        $this->actingAs($this->usuario('Presidente'))
+            ->post(route('grupos.ascenso-descenso.store', $this->grupo))
+            ->assertForbidden()
+            ->assertSee('La temporada de este grupo está cerrada: ya no se generan propuestas de ascenso y descenso.');
         $this->assertSame(1, PropuestaAscensoDescenso::query()->where('grupo_id', $this->grupo->id)->max('version'));
+    }
+
+    // Revisión: misma regla de fin de fase regular que la liguilla. Con solo la jornada 1 validada no hay pendientes,
+    // pero el rol no está completo y no se propone nada
+    public function test_con_solo_la_primera_jornada_no_genera(): void
+    {
+        [$grupo, $e] = $this->grupoConEquipos(['A', 'B', 'C', 'D']);
+        $this->resultado($grupo, 1, $e['A'], 1, 0, $e['B']);
+        $this->resultado($grupo, 1, $e['C'], 1, 0, $e['D']);
+        $presidente = $this->usuario('Presidente');
+
+        $this->actingAs($presidente)
+            ->get(route('grupos.ascenso-descenso', $grupo))
+            ->assertSee('faltan 4 enfrentamiento(s) entre equipos del grupo')
+            ->assertDontSee('Guardar propuesta');
+        $this->actingAs($presidente)->post(route('grupos.ascenso-descenso.store', $grupo))->assertSessionHasErrors('propuesta');
+
+        $this->assertSame(0, PropuestaAscensoDescenso::query()->where('grupo_id', $grupo->id)->count());
+    }
+
+    // Revisión: un empate en el corte de descenso tampoco se decide por el nombre
+    public function test_empate_en_el_corte_de_descenso(): void
+    {
+        [$grupo, $e] = $this->grupoConEquipos(['A', 'B', 'C', 'D']);
+        $this->resultado($grupo, 1, $e['A'], 1, 0, $e['B']);
+        $this->resultado($grupo, 1, $e['C'], 0, 0, $e['D']);
+        $this->resultado($grupo, 2, $e['A'], 1, 0, $e['C']);
+        $this->resultado($grupo, 2, $e['B'], 0, 0, $e['D']);
+        $this->resultado($grupo, 3, $e['A'], 1, 0, $e['D']);
+        $this->resultado($grupo, 3, $e['B'], 0, 0, $e['C']);
+        $presidente = $this->usuario('Presidente');
+
+        $this->actingAs($presidente)
+            ->get(route('grupos.ascenso-descenso', $grupo))
+            ->assertSee('Empate en el corte de descenso: B, C, D comparten el 2.° lugar');
+        $this->actingAs($presidente)->post(route('grupos.ascenso-descenso.store', $grupo))->assertSessionHasErrors('propuesta');
+        $this->assertSame(0, PropuestaAscensoDescenso::query()->where('grupo_id', $grupo->id)->count());
+    }
+
+    // Revisión: el grupo se bloquea al generar (dos clics no dan la misma versión) y queda en la auditoría con su motivo
+    public function test_bloquea_el_grupo_y_queda_auditado(): void
+    {
+        $consultas = [];
+        DB::listen(function ($consulta) use (&$consultas): void {
+            $consultas[] = strtolower($consulta->sql);
+        });
+
+        $this->actingAs($this->usuario('Presidente'))->post(route('grupos.ascenso-descenso.store', $this->grupo))->assertSessionHasNoErrors();
+
+        $this->assertNotEmpty(array_filter($consultas, fn (string $sql): bool => str_contains($sql, 'grupos') && str_contains($sql, 'for update')));
+        $this->assertTrue(AuditoriaLog::query()
+            ->where('tabla_afectada', (new PropuestaAscensoDescenso())->getTable())
+            ->where('motivo', 'Propuesta de ascenso y descenso del grupo '.$this->grupo->id)
+            ->exists());
+    }
+
+    // Revisión: el Delegado del Club y el Jugador nunca generan propuestas. Ver la pantalla sigue la misma regla que la
+    // liguilla (GrupoPolicy::view, permiso categorias.ver): si la ven, es sin el botón
+    public function test_delegado_y_jugador_no_generan(): void
+    {
+        foreach (['Delegado del Club', 'Jugador'] as $rol) {
+            $usuario = $this->usuario($rol);
+            $this->actingAs($usuario)->get(route('grupos.ascenso-descenso', $this->grupo))->assertDontSee('Guardar propuesta');
+            $this->actingAs($usuario)
+                ->post(route('grupos.ascenso-descenso.store', $this->grupo))
+                ->assertForbidden()
+                ->assertSee('Solo el Presidente o el Administrador General pueden generar propuestas de ascenso y descenso.');
+        }
+
+        $this->assertSame(0, PropuestaAscensoDescenso::query()->where('grupo_id', $this->grupo->id)->count());
     }
 
     private function reglasConAscensos(int $ascienden, int $descienden, int $version): void

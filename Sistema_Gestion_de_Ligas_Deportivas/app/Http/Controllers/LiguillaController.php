@@ -17,7 +17,7 @@ use Illuminate\View\View;
  * HU-055 (RF-11.1): clasificación a la liguilla y llaves de un grupo.
  * HU-056 (RF-11.2): rondas, avances, eliminados, campeón y subcampeón.
  * Consultar pide el permiso del grupo; generar y crear rondas, LlaveLiguillaPolicy (Presidente y Administrador
- * General, D-043), que además rechaza una temporada cerrada.
+ * General, decisión de Daniel del 23/11), que además rechaza una temporada cerrada.
  */
 class LiguillaController extends Controller
 {
