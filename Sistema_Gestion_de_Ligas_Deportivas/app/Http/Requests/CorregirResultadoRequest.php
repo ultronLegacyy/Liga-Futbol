@@ -28,9 +28,10 @@ class CorregirResultadoRequest extends FormRequest
             'goles_visitante' => ['bail', 'required', 'integer', 'min:0', 'max:99'],
             // Mismo mínimo que los demás motivos del sistema (BajaJugadorRequest, ActualizarPermisosRolRequest)
             'motivo' => ['bail', 'required', 'string', 'min:3', 'max:1000'],
-            // Marcador que se vio al abrir la corrección, para no pisar otra corrección hecha mientras tanto
-            'goles_local_visto' => ['bail', 'nullable', 'integer', 'min:0'],
-            'goles_visitante_visto' => ['bail', 'nullable', 'integer', 'min:0'],
+            // Marcador que se vio al abrir la corrección, para no pisar otra corrección hecha mientras tanto. Obligatorio:
+            // sin él no se puede saber si alguien más corrigió (segunda revisión)
+            'goles_local_visto' => ['bail', 'required', 'integer', 'min:0'],
+            'goles_visitante_visto' => ['bail', 'required', 'integer', 'min:0'],
         ];
     }
 
@@ -50,6 +51,8 @@ class CorregirResultadoRequest extends FormRequest
             'motivo.string' => 'El motivo de la corrección no es válido.',
             'motivo.min' => 'El motivo debe tener al menos :min caracteres.',
             'motivo.max' => 'El motivo no debe superar los :max caracteres.',
+            'goles_local_visto.*' => 'Vuelve a abrir la corrección: falta el marcador que tenías a la vista.',
+            'goles_visitante_visto.*' => 'Vuelve a abrir la corrección: falta el marcador que tenías a la vista.',
         ];
     }
 }

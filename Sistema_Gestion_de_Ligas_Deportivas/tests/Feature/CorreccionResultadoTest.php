@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\AuditoriaLog;
+use App\Models\CedulaArbitral;
 use App\Models\FaseTorneo;
 use App\Models\LlaveLiguilla;
 use App\Models\TablaPosicion;
@@ -40,7 +41,7 @@ class CorreccionResultadoTest extends TestCase
         $ultimo = (int) AuditoriaLog::query()->max('id');
 
         $this->actingAs($this->administrador)
-            ->put(route('resultados.corregir.update', $cedula->id), ['goles_local' => 1, 'goles_visitante' => 1, 'motivo' => 'El árbitro anotó un gol que fue anulado'])
+            ->put(route('resultados.corregir.update', $cedula->id), $this->conVisto($cedula, ['goles_local' => 1, 'goles_visitante' => 1, 'motivo' => 'El árbitro anotó un gol que fue anulado']))
             ->assertRedirect(route('resultados.corregir.edit', $cedula->id))
             ->assertSessionHas('success');
 
@@ -71,7 +72,7 @@ class CorreccionResultadoTest extends TestCase
             ->assertJsonPath('errors.goles_local', ['Los goles deben ser un número entero.'])
             ->assertJsonPath('errors.goles_visitante', ['Los goles no pueden ser negativos.'])
             ->assertJsonPath('errors.motivo', ['El motivo de la corrección no es válido.']);
-        $this->putJson($ruta, ['goles_local' => 2, 'goles_visitante' => 1, 'motivo' => 'Revisión sin cambios'])
+        $this->putJson($ruta, $this->conVisto($cedula, ['goles_local' => 2, 'goles_visitante' => 1, 'motivo' => 'Revisión sin cambios']))
             ->assertUnprocessable()
             ->assertJsonPath('errors.goles_local.0', 'El marcador es el mismo que el oficial: no hay nada que corregir.');
 
@@ -87,7 +88,7 @@ class CorreccionResultadoTest extends TestCase
         $this->assertSame(3, TablaPosicionJornada::query()->where('equipo_id', $e['A']->id)->value('puntos'));
 
         $this->actingAs($this->administrador)
-            ->put(route('resultados.corregir.update', $cedula->id), ['goles_local' => 0, 'goles_visitante' => 1, 'motivo' => 'Se capturó al revés el marcador']);
+            ->put(route('resultados.corregir.update', $cedula->id), $this->conVisto($cedula, ['goles_local' => 0, 'goles_visitante' => 1, 'motivo' => 'Se capturó al revés el marcador']));
 
         $this->assertSame(0, TablaPosicion::query()->where('equipo_id', $e['A']->id)->value('puntos'));
         $this->assertSame(3, TablaPosicion::query()->where('equipo_id', $e['B']->id)->value('puntos'));
@@ -101,7 +102,7 @@ class CorreccionResultadoTest extends TestCase
     {
         [$grupo, $e] = $this->grupoConEquipos(['A', 'B']);
         $cedula = $this->resultado($grupo, 1, $e['A'], 2, 1, $e['B']);
-        $datos = ['goles_local' => 0, 'goles_visitante' => 0, 'motivo' => 'Intento de corrección no permitido'];
+        $datos = $this->conVisto($cedula, ['goles_local' => 0, 'goles_visitante' => 0, 'motivo' => 'Intento de corrección no permitido']);
 
         $cedula->forceFill(['capturada_por_id' => $this->administrador->id])->save();
         $this->actingAs($this->administrador)
@@ -135,7 +136,7 @@ class CorreccionResultadoTest extends TestCase
 
         $this->actingAs($this->administrador)
             ->from(route('resultados.index'))
-            ->put(route('resultados.corregir.update', $cedula->id), ['goles_local' => 0, 'goles_visitante' => 0, 'motivo' => 'Corrección antes de validar'])
+            ->put(route('resultados.corregir.update', $cedula->id), $this->conVisto($cedula, ['goles_local' => 0, 'goles_visitante' => 0, 'motivo' => 'Corrección antes de validar']))
             ->assertSessionHasErrors('goles_local');
 
         $this->assertSame([2, 1], [$cedula->refresh()->goles_local, $cedula->goles_visitante]);
@@ -147,7 +148,7 @@ class CorreccionResultadoTest extends TestCase
         [$grupo, $e] = $this->grupoConEquipos(['Leones', 'Tigres']);
         $cedula = $this->resultado($grupo, 1, $e['Leones'], 2, 1, $e['Tigres']);
         $this->actingAs($this->administrador)
-            ->put(route('resultados.corregir.update', $cedula->id), ['goles_local' => 3, 'goles_visitante' => 1, 'motivo' => 'Faltó anotar un gol del local']);
+            ->put(route('resultados.corregir.update', $cedula->id), $this->conVisto($cedula, ['goles_local' => 3, 'goles_visitante' => 1, 'motivo' => 'Faltó anotar un gol del local']));
 
         $this->actingAs($this->administrador)
             ->get(route('resultados.corregir.edit', $cedula->id))
@@ -169,7 +170,7 @@ class CorreccionResultadoTest extends TestCase
         $this->reglas($grupo->temporada, [2, 1, 0], ['diferencia_goles'], version: 2);
 
         $this->actingAs($this->administrador)
-            ->put(route('resultados.corregir.update', $cedula->id), ['goles_local' => 3, 'goles_visitante' => 1, 'motivo' => 'Faltó un gol del visitante']);
+            ->put(route('resultados.corregir.update', $cedula->id), $this->conVisto($cedula, ['goles_local' => 3, 'goles_visitante' => 1, 'motivo' => 'Faltó un gol del visitante']));
 
         $copias = TablaPosicionJornada::query()->where('equipo_id', $e['A']->id)->orderBy('pj')->get(['pj', 'puntos', 'regla_version', 'gc']);
         $this->assertSame([[1, 3, 1, 1], [2, 6, 1, 1]], $copias->map(fn ($c) => [$c->pj, $c->puntos, $c->regla_version, $c->gc])->all());
@@ -185,8 +186,14 @@ class CorreccionResultadoTest extends TestCase
 
         $this->actingAs($this->administrador)
             ->from(route('resultados.corregir.edit', $cedula->id))
-            ->put(route('resultados.corregir.update', $cedula->id), ['goles_local' => 0, 'goles_visitante' => 1, 'motivo' => 'Corrección después de la liguilla'])
-            ->assertSessionHasErrors(['goles_local' => 'Ya se generaron las llaves de liguilla de este grupo: corregir un resultado de la fase regular cambiaría la clasificación. Lo debe decidir la Liga antes de corregirlo.']);
+            ->put(route('resultados.corregir.update', $cedula->id), $this->conVisto($cedula, ['goles_local' => 0, 'goles_visitante' => 1, 'motivo' => 'Corrección después de la liguilla']))
+            ->assertSessionHasErrors(['goles_local' => CorreccionResultadoService::MENSAJE_LIGUILLA]);
+
+        // Segunda revisión, recomendado: la pantalla tampoco muestra el formulario
+        $this->get(route('resultados.corregir.edit', $cedula->id))
+            ->assertOk()
+            ->assertSee('Ya se generaron las llaves de liguilla de este grupo')
+            ->assertDontSee('Guardar corrección');
 
         $this->assertSame([2, 1], [$cedula->refresh()->goles_local, $cedula->goles_visitante]);
     }
@@ -197,8 +204,8 @@ class CorreccionResultadoTest extends TestCase
         [$grupo, $e] = $this->grupoConEquipos(['A', 'B']);
         $cedula = $this->resultado($grupo, 1, $e['A'], 3, 0, $e['B']);
         $this->actingAs($this->administrador);
-        $this->put(route('resultados.corregir.update', $cedula->id), ['goles_local' => 3, 'goles_visitante' => 1, 'motivo' => 'Gol del visitante']);
-        $this->put(route('resultados.corregir.update', $cedula->id), ['goles_local' => 4, 'goles_visitante' => 1, 'motivo' => 'Gol del local']);
+        $this->put(route('resultados.corregir.update', $cedula->id), $this->conVisto($cedula, ['goles_local' => 3, 'goles_visitante' => 1, 'motivo' => 'Gol del visitante']));
+        $this->put(route('resultados.corregir.update', $cedula->id), $this->conVisto($cedula, ['goles_local' => 4, 'goles_visitante' => 1, 'motivo' => 'Gol del local']));
 
         $this->get(route('resultados.corregir.edit', $cedula->id))
             ->assertOk()
@@ -236,7 +243,7 @@ class CorreccionResultadoTest extends TestCase
         $grupo->temporada->update(['estado' => 'cerrada']);
         $this->get(route('resultados.corregir.edit', $oficial->id))->assertSee('La temporada de este partido está cerrada')->assertDontSee('Guardar corrección');
         $this->from(route('resultados.corregir.edit', $oficial->id))
-            ->put(route('resultados.corregir.update', $oficial->id), ['goles_local' => 0, 'goles_visitante' => 0, 'motivo' => 'Corrección en temporada cerrada'])
+            ->put(route('resultados.corregir.update', $oficial->id), $this->conVisto($oficial, ['goles_local' => 0, 'goles_visitante' => 0, 'motivo' => 'Corrección en temporada cerrada']))
             ->assertSessionHasErrors(['goles_local' => 'La temporada de este partido está cerrada: sus resultados solo se consultan.']);
     }
 
@@ -250,9 +257,56 @@ class CorreccionResultadoTest extends TestCase
             $consultas[] = strtolower($consulta->sql);
         });
 
-        app(CorreccionResultadoService::class)->corregir($cedula, 1, 1, 'Prueba del bloqueo');
+        app(CorreccionResultadoService::class)->corregir($cedula, 1, 1, 'Prueba del bloqueo', [2, 1]);
 
         $this->assertNotEmpty(array_filter($consultas, fn (string $sql): bool => str_contains($sql, 'from `cedulas_arbitrales`') && str_contains($sql, 'for update')));
+    }
+
+    // Segunda revisión, obligatorio 1: el grupo se bloquea antes de revisar las llaves, para no cruzarse con su generación
+    public function test_la_correccion_bloquea_el_grupo_antes_de_revisar_las_llaves(): void
+    {
+        [$grupo, $e] = $this->grupoConEquipos(['A', 'B']);
+        $cedula = $this->resultado($grupo, 1, $e['A'], 2, 1, $e['B']);
+        $consultas = [];
+        DB::listen(function ($consulta) use (&$consultas): void {
+            $consultas[] = strtolower($consulta->sql);
+        });
+
+        app(CorreccionResultadoService::class)->corregir($cedula, 1, 1, 'Prueba del bloqueo del grupo', [2, 1]);
+
+        $bloqueoGrupo = array_key_first(array_filter($consultas, fn (string $sql): bool => str_contains($sql, 'from `grupos`') && str_contains($sql, 'for update')));
+        $revisionLlaves = array_key_first(array_filter($consultas, fn (string $sql): bool => str_contains($sql, 'from `llaves_liguilla`')));
+        $this->assertNotNull($bloqueoGrupo, 'La corrección no bloqueó el grupo.');
+        $this->assertNotNull($revisionLlaves, 'La corrección no revisó las llaves de liguilla.');
+        $this->assertLessThan($revisionLlaves, $bloqueoGrupo, 'El grupo se debe bloquear antes de revisar las llaves.');
+    }
+
+    // Segunda revisión, recomendado: sin el marcador visto no se corrige (no se puede saber si alguien corrigió antes)
+    public function test_sin_el_marcador_visto_no_se_corrige(): void
+    {
+        [$grupo, $e] = $this->grupoConEquipos(['A', 'B']);
+        $cedula = $this->resultado($grupo, 1, $e['A'], 2, 1, $e['B']);
+
+        $this->actingAs($this->administrador)
+            ->putJson(route('resultados.corregir.update', $cedula->id), ['goles_local' => 0, 'goles_visitante' => 0, 'motivo' => 'Sin marcador visto'])
+            ->assertUnprocessable()
+            ->assertJsonPath('errors.goles_local_visto', ['Vuelve a abrir la corrección: falta el marcador que tenías a la vista.'])
+            ->assertJsonPath('errors.goles_visitante_visto', ['Vuelve a abrir la corrección: falta el marcador que tenías a la vista.']);
+
+        $this->assertSame([2, 1], [$cedula->refresh()->goles_local, $cedula->goles_visitante]);
+    }
+
+    /**
+     * Datos del formulario con el marcador oficial que ve quien abre la corrección, como lo manda la pantalla.
+     *
+     * @param  array<string, mixed>  $datos
+     * @return array<string, mixed>
+     */
+    private function conVisto(CedulaArbitral $cedula, array $datos): array
+    {
+        $actual = $cedula->fresh();
+
+        return $datos + ['goles_local_visto' => $actual?->goles_local, 'goles_visitante_visto' => $actual?->goles_visitante];
     }
 
     private function usuario(string $rol): User

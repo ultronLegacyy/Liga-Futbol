@@ -17,6 +17,8 @@ use Illuminate\Validation\ValidationException;
  */
 class CorreccionResultadoService
 {
+    public const MENSAJE_LIGUILLA = 'Ya se generaron las llaves de liguilla de este grupo: corregir un resultado de la fase regular cambiaría la clasificación. Lo debe decidir la Liga antes de corregirlo.';
+
     public function __construct(
         private readonly AuditService $auditoria,
         private readonly TablaPosicionesService $tablas,
@@ -24,10 +26,15 @@ class CorreccionResultadoService
     ) {
     }
 
+    public function tieneLlavesDeLiguilla(Grupo $grupo): bool
+    {
+        return LlaveLiguilla::query()->where('grupo_id', $grupo->id)->exists();
+    }
+
     /**
-     * @param  array{0: int, 1: int}|null  $marcadorVisto  marcador que vio quien corrige; si cambió mientras tanto, no se pisa
+     * @param  array{0: int, 1: int}  $marcadorVisto  marcador que vio quien corrige (obligatorio); si cambió mientras tanto, no se pisa
      */
-    public function corregir(CedulaArbitral $cedula, int $golesLocal, int $golesVisitante, string $motivo, ?array $marcadorVisto = null): CedulaArbitral
+    public function corregir(CedulaArbitral $cedula, int $golesLocal, int $golesVisitante, string $motivo, array $marcadorVisto): CedulaArbitral
     {
         $motivo = trim($motivo);
 
@@ -51,16 +58,18 @@ class CorreccionResultadoService
                     ]);
                 }
 
+                // Segunda revisión, obligatorio 1: se bloquea el grupo antes de revisar las llaves. LiguillaService::generar
+                // bloquea el mismo grupo, así que la corrección y la generación de llaves ya no pueden cruzarse
+                $grupo = Grupo::query()->whereKey($grupo->getKey())->lockForUpdate()->firstOrFail();
+
                 // Revisión, obligatorio 2 (pregunta abierta para la PO): con las llaves de liguilla ya generadas, corregir la
                 // fase regular cambiaría la clasificación sin tocar las llaves; se bloquea en lugar de dejarlas inconsistentes
-                if (LlaveLiguilla::query()->where('grupo_id', $grupo->id)->exists()) {
-                    throw ValidationException::withMessages([
-                        'goles_local' => 'Ya se generaron las llaves de liguilla de este grupo: corregir un resultado de la fase regular cambiaría la clasificación. Lo debe decidir la Liga antes de corregirlo.',
-                    ]);
+                if ($this->tieneLlavesDeLiguilla($grupo)) {
+                    throw ValidationException::withMessages(['goles_local' => self::MENSAJE_LIGUILLA]);
                 }
 
-                // Recomendado: si otro usuario corrigió mientras tanto, no se pisa su corrección
-                if ($marcadorVisto !== null && [$bloqueada->goles_local, $bloqueada->goles_visitante] !== $marcadorVisto) {
+                // Recomendado: si otro usuario corrigió mientras tanto, no se pisa su corrección (el marcador visto es obligatorio)
+                if ([$bloqueada->goles_local, $bloqueada->goles_visitante] !== $marcadorVisto) {
                     throw ValidationException::withMessages([
                         'goles_local' => 'El resultado cambió mientras lo corregías (ahora es '.$bloqueada->goles_local.' - '.$bloqueada->goles_visitante.'). Revisa el marcador actual y vuelve a intentarlo.',
                     ]);
