@@ -3,6 +3,8 @@
 namespace Tests\Feature;
 
 use App\Exceptions\InconformidadInmutableException;
+use App\Http\Requests\StoreApelacionSegundaInstanciaRequest;
+use App\Http\Requests\StoreInconformidadRequest;
 use App\Models\CatalogoArticulo;
 use App\Models\Club;
 use App\Models\Equipo;
@@ -15,8 +17,10 @@ use App\Models\Sancion;
 use App\Models\User;
 use App\Services\PermisosRolService;
 use Database\Seeders\RoleAndPermissionSeeder;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 use Spatie\Permission\Models\Role;
@@ -485,7 +489,345 @@ class InconformidadesYRecursosTest extends TestCase
             'club_apelante_id' => $this->clubVisitante->id,
             'partido_id' => $this->partido->id,
             'instancia' => RecursoInconformidad::INSTANCIA_PRIMERA,
+            'monto_fianza' => null,
         ]);
+    }
+
+    /**
+     * Obligatorio 1: Permite impugnar dos sanciones distintas del mismo partido e impide duplicar la misma sanción.
+     */
+    public function test_permite_impugnar_dos_sanciones_distintas_del_mismo_partido(): void
+    {
+        $sancion1 = $this->crearSancionVigenteParaClub($this->partido->local);
+        $sancion2 = $this->crearSancionVigenteParaClub($this->partido->local);
+
+        $this->actingAs($this->delegadoLocal)
+            ->post(route('disciplina.inconformidades.store'), [
+                'sancion_id' => $sancion1->id,
+                'motivo_impugnacion' => 'sancion',
+                'fundamentos' => 'Impugnación de la primera sanción impuesta al club en el encuentro.',
+                'evidencia_pdf' => UploadedFile::fake()->create('ev_s1.pdf', 50, 'application/pdf'),
+                'comprobante_fianza' => UploadedFile::fake()->create('fz_s1.pdf', 50, 'application/pdf'),
+            ])
+            ->assertRedirect();
+
+        $this->actingAs($this->delegadoLocal)
+            ->post(route('disciplina.inconformidades.store'), [
+                'sancion_id' => $sancion2->id,
+                'motivo_impugnacion' => 'sancion',
+                'fundamentos' => 'Impugnación de la segunda sanción impuesta a otro jugador en el mismo partido.',
+                'evidencia_pdf' => UploadedFile::fake()->create('ev_s2.pdf', 50, 'application/pdf'),
+                'comprobante_fianza' => UploadedFile::fake()->create('fz_s2.pdf', 50, 'application/pdf'),
+            ])
+            ->assertRedirect();
+
+        $this->assertDatabaseCount('recursos_inconformidad', 2);
+        $this->assertDatabaseHas('recursos_inconformidad', ['sancion_id' => $sancion1->id]);
+        $this->assertDatabaseHas('recursos_inconformidad', ['sancion_id' => $sancion2->id]);
+
+        // Impugnar exactamente la misma sanción pendiente por segunda vez sí se bloquea
+        $this->actingAs($this->delegadoLocal)
+            ->post(route('disciplina.inconformidades.store'), [
+                'sancion_id' => $sancion1->id,
+                'motivo_impugnacion' => 'sancion',
+                'fundamentos' => 'Intento duplicado contra la misma sanción todavía pendiente.',
+                'evidencia_pdf' => UploadedFile::fake()->create('ev_dup.pdf', 50, 'application/pdf'),
+                'comprobante_fianza' => UploadedFile::fake()->create('fz_dup.pdf', 50, 'application/pdf'),
+            ])
+            ->assertSessionHasErrors(['motivo_impugnacion']);
+    }
+
+    /**
+     * Obligatorios 2 y 4: Arreglos en formulario/filtros responden 200 sin HTTP 500, monto vacío queda null y monto <= 0 se rechaza.
+     */
+    public function test_arreglos_en_inputs_no_causan_error_500_y_valida_monto_y_reglas_abiertas(): void
+    {
+        $this->actingAs($this->delegadoLocal)
+            ->from(route('disciplina.inconformidades.create'))
+            ->followingRedirects()
+            ->post(route('disciplina.inconformidades.store'), [
+                'partido_id' => ['1'],
+                'sancion_id' => ['2'],
+                'club_apelante_id' => ['3'],
+                'monto_fianza' => ['100'],
+                'motivo_impugnacion' => ['reporte_arbitral'],
+                'fundamentos' => ['arreglo'],
+                'referencia_fianza' => ['ref'],
+            ])
+            ->assertOk()
+            ->assertSee('Registrar Inconformidad ante la Comisión Disciplinaria');
+
+        $this->actingAs($this->delegadoLocal)
+            ->followingRedirects()
+            ->get(route('disciplina.inconformidades.index').'?buscar[]=a&instancia[]=primera&estado[]=Pendiente')
+            ->assertOk();
+
+        // Monto 0 o negativo rechazado por regla gt:0
+        $this->actingAs($this->delegadoLocal)
+            ->post(route('disciplina.inconformidades.store'), [
+                'partido_id' => $this->partido->id,
+                'motivo_impugnacion' => 'resultado',
+                'fundamentos' => 'Intento con monto de fianza igual a cero para probar validación.',
+                'evidencia_pdf' => UploadedFile::fake()->create('ev.pdf', 50, 'application/pdf'),
+                'comprobante_fianza' => UploadedFile::fake()->create('fz.pdf', 50, 'application/pdf'),
+                'monto_fianza' => '0',
+            ])
+            ->assertSessionHasErrors(['monto_fianza']);
+
+        // Por omisión los plazos están abiertos (0): un partido de hace 10 días se admite
+        $this->assertSame(0, (int) config('disciplina.plazo_presentacion_inconformidad_horas'));
+        $this->assertSame(0, (int) config('disciplina.plazo_apelacion_segunda_instancia_horas'));
+
+        $this->partido->forceFill([
+            'fecha_partido' => now(RecursoInconformidad::ZONA_HORARIA)->subDays(10)->toDateString(),
+            'hora_partido' => '11:00:00',
+        ])->save();
+
+        $this->actingAs($this->delegadoLocal)
+            ->post(route('disciplina.inconformidades.store'), [
+                'partido_id' => $this->partido->id,
+                'motivo_impugnacion' => 'resultado',
+                'fundamentos' => 'Inconformidad sin monto capturado ni plazo cerrado por omisión.',
+                'evidencia_pdf' => UploadedFile::fake()->create('ev_ok.pdf', 50, 'application/pdf'),
+                'comprobante_fianza' => UploadedFile::fake()->create('fz_ok.pdf', 50, 'application/pdf'),
+            ])
+            ->assertRedirect();
+
+        $creada = RecursoInconformidad::query()->latest('id')->firstOrFail();
+        $this->assertNull($creada->monto_fianza);
+    }
+
+    /**
+     * Obligatorio 3: Misma persona (incluso Administrador General o cuenta con ambos roles) NO puede resolver 1.ª y 2.ª instancia,
+     * y se asienta el cargo de la instancia correspondiente.
+     */
+    public function test_impide_que_el_mismo_resolutor_resuelva_ambas_instancias_y_asienta_cargo_correcto(): void
+    {
+        // Caso A: Administrador General resuelve 1.ª instancia -> no puede resolver la apelación de 2.ª instancia (422)
+        $this->actingAs($this->delegadoLocal)
+            ->post(route('disciplina.inconformidades.store'), [
+                'partido_id' => $this->partido->id,
+                'motivo_impugnacion' => 'reporte_arbitral',
+                'fundamentos' => 'Impugnación para probar separación estricta entre instancias con Administrador General.',
+                'evidencia_pdf' => UploadedFile::fake()->create('ev_a.pdf', 50, 'application/pdf'),
+                'comprobante_fianza' => UploadedFile::fake()->create('fz_a.pdf', 50, 'application/pdf'),
+            ])
+            ->assertRedirect();
+
+        $primeraA = RecursoInconformidad::query()->latest('id')->firstOrFail();
+
+        $this->actingAs($this->adminUser)
+            ->post(route('disciplina.inconformidades.resolver-primera', $primeraA), [
+                'estado' => RecursoInconformidad::ESTADO_RECHAZADO,
+                'resolucion' => 'Administrador resuelve primera instancia rechazando el recurso.',
+            ])
+            ->assertRedirect();
+
+        $this->actingAs($this->delegadoLocal)
+            ->post(route('disciplina.inconformidades.apelar', $primeraA), [
+                'fundamentos' => 'Apelación contra el fallo de primera instancia del Administrador General.',
+            ])
+            ->assertRedirect();
+
+        $segundaA = RecursoInconformidad::query()->where('recurso_origen_id', $primeraA->id)->firstOrFail();
+
+        $this->actingAs($this->adminUser)
+            ->post(route('disciplina.inconformidades.resolver-segunda', $segundaA), [
+                'estado' => RecursoInconformidad::ESTADO_ADMITIDO,
+                'resolucion' => 'Intento del mismo Administrador resolviendo segunda instancia.',
+            ])
+            ->assertSessionHasErrors(['recurso']);
+
+        $this->assertSame(RecursoInconformidad::ESTADO_PENDIENTE, $segundaA->fresh()->estado);
+
+        // Caso B: Cuenta con roles Presidente + Tribunal de Penas resuelve 1.ª -> guarda cargo "Tribunal de Penas" y rechaza su propia 2.ª instancia
+        $dualUser = User::query()->create([
+            'name' => 'Dual Resolutor',
+            'email' => str()->uuid().'@liga.test',
+            'password' => Hash::make('Password123!'),
+            'rol' => 'Consultor',
+            'estatus' => 'activo',
+        ]);
+        $dualUser->assignRole(['Presidente', 'Tribunal de Penas']);
+
+        $this->actingAs($this->delegadoLocal)
+            ->post(route('disciplina.inconformidades.store'), [
+                'partido_id' => $this->partido->id,
+                'motivo_impugnacion' => 'alineacion_indebida',
+                'fundamentos' => 'Impugnación para validar cargo canónico y bloqueo con cuenta dual.',
+                'evidencia_pdf' => UploadedFile::fake()->create('ev_b.pdf', 50, 'application/pdf'),
+                'comprobante_fianza' => UploadedFile::fake()->create('fz_b.pdf', 50, 'application/pdf'),
+            ])
+            ->assertRedirect();
+
+        $primeraB = RecursoInconformidad::query()->latest('id')->firstOrFail();
+
+        $this->actingAs($dualUser)
+            ->post(route('disciplina.inconformidades.resolver-primera', $primeraB), [
+                'estado' => RecursoInconformidad::ESTADO_RECHAZADO,
+                'resolucion' => 'Resolución en primera instancia emitida por cuenta con doble rol.',
+            ])
+            ->assertRedirect();
+
+        $primeraB->refresh();
+        $this->assertSame('Tribunal de Penas', $primeraB->resuelto_por_cargo);
+
+        $this->actingAs($this->delegadoLocal)
+            ->post(route('disciplina.inconformidades.apelar', $primeraB), [
+                'fundamentos' => 'Apelación para verificar que el mismo usuario con doble rol no resuelva segunda instancia.',
+            ])
+            ->assertRedirect();
+
+        $segundaB = RecursoInconformidad::query()->where('recurso_origen_id', $primeraB->id)->firstOrFail();
+
+        $this->actingAs($dualUser)
+            ->post(route('disciplina.inconformidades.resolver-segunda', $segundaB), [
+                'estado' => RecursoInconformidad::ESTADO_ADMITIDO,
+                'resolucion' => 'Intento prohibido de resolver segunda instancia por quien firmó la primera.',
+            ])
+            ->assertSessionHasErrors(['recurso']);
+
+        // Un Presidente distinto sí puede resolver la apelación y asienta "Presidente"
+        $this->actingAs($this->presidenteUser)
+            ->post(route('disciplina.inconformidades.resolver-segunda', $segundaB), [
+                'estado' => RecursoInconformidad::ESTADO_ADMITIDO,
+                'resolucion' => 'Otro integrante superior autorizado resuelve el recurso en segunda instancia.',
+            ])
+            ->assertRedirect();
+
+        $this->assertSame('Presidente', $segundaB->fresh()->resuelto_por_cargo);
+    }
+
+    /**
+     * Obligatorio 5 y Recomendados: mensajes `.uploaded` en español, bloqueo a partidos futuros/no celebrados,
+     * triggers BD de historial, mutaciones de estado/sanción y 403 en POST para roles no autorizados.
+     */
+    public function test_mensajes_uploaded_partidos_futuros_triggers_mutaciones_y_403_en_post(): void
+    {
+        $storeMsgs = (new StoreInconformidadRequest())->messages();
+        $apelMsgs = (new StoreApelacionSegundaInstanciaRequest())->messages();
+        $this->assertStringContainsString('5 MB', $storeMsgs['evidencia_pdf.uploaded']);
+        $this->assertStringContainsString('5 MB', $storeMsgs['comprobante_fianza.uploaded']);
+        $this->assertStringContainsString('5 MB', $apelMsgs['evidencia_pdf.uploaded']);
+        $this->assertStringNotContainsString('failed to upload', $storeMsgs['evidencia_pdf.uploaded']);
+
+        // Partido futuro / programado se rechaza
+        $partidoFuturo = Partido::query()->create([
+            'jornada_id' => $this->partido->jornada_id,
+            'equipo_local_id' => $this->partido->equipo_local_id,
+            'equipo_visitante_id' => $this->partido->equipo_visitante_id,
+            'cancha_id' => $this->partido->cancha_id,
+            'arbitro_id' => $this->partido->arbitro_id,
+            'fecha_partido' => now(RecursoInconformidad::ZONA_HORARIA)->addDays(5)->toDateString(),
+            'hora_partido' => '16:00:00',
+            'estado' => Partido::ESTADO_PROGRAMADO,
+        ]);
+
+        $this->actingAs($this->delegadoLocal)
+            ->post(route('disciplina.inconformidades.store'), [
+                'partido_id' => $partidoFuturo->id,
+                'motivo_impugnacion' => 'resultado',
+                'fundamentos' => 'Intento de impugnar un partido futuro aún sin disputarse.',
+                'evidencia_pdf' => UploadedFile::fake()->create('ev_fut.pdf', 50, 'application/pdf'),
+                'comprobante_fianza' => UploadedFile::fake()->create('fz_fut.pdf', 50, 'application/pdf'),
+            ])
+            ->assertSessionHasErrors(['partido_id']);
+
+        $sancion = $this->crearSancionVigenteParaClub($this->partido->local);
+
+        $this->actingAs($this->delegadoLocal)
+            ->post(route('disciplina.inconformidades.store'), [
+                'partido_id' => $this->partido->id,
+                'sancion_id' => $sancion->id,
+                'motivo_impugnacion' => 'sancion',
+                'fundamentos' => 'Impugnación válida para verificar rechazo sin cancelar sanción, re-resolución, 403 y triggers.',
+                'evidencia_pdf' => UploadedFile::fake()->create('ev_mut.pdf', 50, 'application/pdf'),
+                'comprobante_fianza' => UploadedFile::fake()->create('fz_mut.pdf', 50, 'application/pdf'),
+            ])
+            ->assertRedirect();
+
+        $recurso = RecursoInconformidad::query()->latest('id')->firstOrFail();
+
+        // Roles sin permiso reciben 403 en POST
+        $secretario = $this->crearUsuario('Secretario');
+        $presidenteClub = $this->crearUsuario('Presidente del Club', $this->clubLocal->id);
+        $jugador = $this->crearUsuario('Jugador');
+
+        foreach ([$secretario, $presidenteClub, $jugador] as $usuarioSinPost) {
+            $this->actingAs($usuarioSinPost)
+                ->post(route('disciplina.inconformidades.store'), ['partido_id' => $this->partido->id])
+                ->assertForbidden();
+
+            $this->actingAs($usuarioSinPost)
+                ->post(route('disciplina.inconformidades.resolver-primera', $recurso), [
+                    'estado' => RecursoInconformidad::ESTADO_RECHAZADO,
+                    'resolucion' => 'Intento no autorizado de resolución en primera instancia.',
+                ])
+                ->assertForbidden();
+        }
+
+        // Si se resuelve RECHAZADO aunque venga marcado anular_sancion_vinculada, la sanción sigue vigente
+        $this->actingAs($this->tribunalUser)
+            ->post(route('disciplina.inconformidades.resolver-primera', $recurso), [
+                'estado' => RecursoInconformidad::ESTADO_RECHAZADO,
+                'resolucion' => 'Se rechaza la inconformidad y la sanción permanece vigente.',
+                'anular_sancion_vinculada' => '1',
+            ])
+            ->assertRedirect();
+
+        $this->assertSame(Sancion::ESTADO_VIGENTE, $sancion->fresh()->estado);
+
+        // No se puede resolver dos veces (422)
+        $this->actingAs($this->tribunalUser)
+            ->post(route('disciplina.inconformidades.resolver-primera', $recurso), [
+                'estado' => RecursoInconformidad::ESTADO_ADMITIDO,
+                'resolucion' => 'Intento de re-resolver inconformidad ya dictaminada.',
+            ])
+            ->assertSessionHasErrors(['estado']);
+
+        // 403 en /apelar para Presidente del Club, Jugador y Delegado de otro club
+        foreach ([$presidenteClub, $jugador, $this->delegadoVisitante] as $sinApelar) {
+            $this->actingAs($sinApelar)
+                ->post(route('disciplina.inconformidades.apelar', $recurso), [
+                    'fundamentos' => 'Intento no autorizado de interponer apelación.',
+                ])
+                ->assertForbidden();
+        }
+
+        $this->actingAs($this->delegadoLocal)
+            ->post(route('disciplina.inconformidades.apelar', $recurso), [
+                'fundamentos' => 'Apelación válida para verificar 403 en resolver-segunda y mensaje de ruta en resolver-primera.',
+            ])
+            ->assertRedirect();
+
+        $segunda = RecursoInconformidad::query()->where('recurso_origen_id', $recurso->id)->firstOrFail();
+
+        // Tribunal enviando a resolver-primera sobre una 2.ª instancia responde mensaje de primera instancia, no el de Presidente
+        $respTribunal = $this->actingAs($this->tribunalUser)
+            ->post(route('disciplina.inconformidades.resolver-primera', $segunda), [
+                'estado' => RecursoInconformidad::ESTADO_RECHAZADO,
+                'resolucion' => 'Intento de resolver segunda instancia por la ruta de primera.',
+            ]);
+        $respTribunal->assertForbidden();
+        $this->assertStringContainsString('autoridad de primera instancia', (string) $respTribunal->exception?->getMessage());
+
+        foreach ([$secretario, $presidenteClub, $jugador, $this->delegadoLocal] as $sinSegunda) {
+            $this->actingAs($sinSegunda)
+                ->post(route('disciplina.inconformidades.resolver-segunda', $segunda), [
+                    'estado' => RecursoInconformidad::ESTADO_ADMITIDO,
+                    'resolucion' => 'Intento no autorizado de resolver segunda instancia.',
+                ])
+                ->assertForbidden();
+        }
+
+        // Trigger SQL en BD impide UPDATE/DELETE directo sobre historial_recursos_inconformidad
+        $histId = (int) HistorialRecursoInconformidad::query()->where('recurso_id', $recurso->id)->value('id');
+        $this->expectExceptionNotThrown(function () use ($histId): void {
+            DB::table('historial_recursos_inconformidad')->where('id', $histId)->update(['detalle' => 'Alteración directa']);
+        }, QueryException::class);
+        $this->expectExceptionNotThrown(function () use ($histId): void {
+            DB::table('historial_recursos_inconformidad')->where('id', $histId)->delete();
+        }, QueryException::class);
     }
 
     /**

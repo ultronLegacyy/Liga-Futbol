@@ -20,11 +20,10 @@
     </div>
 
     <div class="rounded-xl border border-indigo-500/30 bg-indigo-950/20 p-4 text-xs text-indigo-200 space-y-1">
-        <p><strong>Parámetros configurados por la Liga:</strong></p>
+        <p><strong>Parámetros de recepción (Anexo B · RF-10.5):</strong></p>
         <p>
-            Plazo ordinario posterior al partido:
-            <strong>{{ $plazoHoras > 0 ? "{$plazoHoras} horas" : 'Sin límite horario configurado' }}</strong>
-            · Fianza sugerida: <strong>${{ number_format($montoFianzaSugerido, 2) }}</strong>
+            Plazo posterior al partido:
+            <strong>{{ $plazoHoras > 0 ? "{$plazoHoras} horas" : 'Abierto (sin límite horario configurado)' }}</strong>
             · Comprobante de fianza: <strong>{{ $requiereFianza ? 'Obligatorio' : 'Opcional' }}</strong>
         </p>
     </div>
@@ -34,6 +33,12 @@
             {{ $errors->first() }}
         </div>
     @endif
+
+    @php
+        $oldEscalar = static fn (string $campo, mixed $porDefecto = ''): string => is_scalar(old($campo))
+            ? (string) old($campo)
+            : (is_scalar($porDefecto) ? (string) $porDefecto : '');
+    @endphp
 
     <section class="rounded-xl border border-gray-700 bg-gray-800 p-6">
         <form action="{{ route('disciplina.inconformidades.store') }}" method="POST" enctype="multipart/form-data" class="space-y-5">
@@ -45,7 +50,7 @@
                     <select id="club_apelante_id" name="club_apelante_id" required class="w-full rounded-lg border border-gray-600 bg-gray-900 px-3 py-2 text-sm text-white focus:border-emerald-500 focus:outline-none">
                         <option value="">Seleccione un club...</option>
                         @foreach ($clubes as $club)
-                            <option value="{{ $club->id }}" @selected((string) old('club_apelante_id') === (string) $club->id)>
+                            <option value="{{ $club->id }}" @selected($oldEscalar('club_apelante_id') === (string) $club->id)>
                                 {{ $club->nombre }}
                             </option>
                         @endforeach
@@ -59,7 +64,7 @@
                     <select id="partido_id" name="partido_id" class="w-full rounded-lg border border-gray-600 bg-gray-900 px-3 py-2 text-sm text-white focus:border-emerald-500 focus:outline-none">
                         <option value="">-- Seleccione partido (opcional si impugna sanción directa) --</option>
                         @foreach ($partidos as $partido)
-                            <option value="{{ $partido->id }}" @selected((string) old('partido_id', $partidoPreseleccionado) === (string) $partido->id)>
+                            <option value="{{ $partido->id }}" @selected($oldEscalar('partido_id', $partidoPreseleccionado) === (string) $partido->id)>
                                 J{{ $partido->jornada?->numero_jornada ?? '?' }} · {{ $partido->local?->nombre }} vs {{ $partido->visitante?->nombre }} ({{ $partido->fecha_partido?->format('d/m/Y') ?? 'Sin fecha' }})
                             </option>
                         @endforeach
@@ -71,7 +76,7 @@
                     <select id="sancion_id" name="sancion_id" class="w-full rounded-lg border border-gray-600 bg-gray-900 px-3 py-2 text-sm text-white focus:border-emerald-500 focus:outline-none">
                         <option value="">-- Ninguna / Impugnación directa de partido --</option>
                         @foreach ($sanciones as $sancion)
-                            <option value="{{ $sancion->id }}" @selected((string) old('sancion_id', $sancionPreseleccionada) === (string) $sancion->id)>
+                            <option value="{{ $sancion->id }}" @selected($oldEscalar('sancion_id', $sancionPreseleccionada) === (string) $sancion->id)>
                                 Sanción #{{ $sancion->id }} — {{ $sancion->persona ? "{$sancion->persona->nombre} {$sancion->persona->apellidos}" : ($sancion->equipo?->nombre ?? 'Club') }} ({{ $sancion->estado }})
                             </option>
                         @endforeach
@@ -83,7 +88,7 @@
                 <label for="motivo_impugnacion" class="block text-sm font-semibold text-gray-200 mb-1">Motivo de la inconformidad *</label>
                 <select id="motivo_impugnacion" name="motivo_impugnacion" required class="w-full rounded-lg border border-gray-600 bg-gray-900 px-3 py-2 text-sm text-white focus:border-emerald-500 focus:outline-none">
                     @foreach ($motivos as $clave => $etiqueta)
-                        <option value="{{ $clave }}" @selected(old('motivo_impugnacion', 'reporte_arbitral') === $clave)>
+                        <option value="{{ $clave }}" @selected($oldEscalar('motivo_impugnacion', 'reporte_arbitral') === $clave)>
                             {{ $etiqueta }}
                         </option>
                     @endforeach
@@ -100,7 +105,7 @@
                     minlength="15"
                     placeholder="Describa de forma clara los hechos impugnados, minutaje o jugador involucrado y los artículos reglamentarios invocados..."
                     class="w-full rounded-lg border border-gray-600 bg-gray-900 px-3 py-2 text-sm text-white placeholder-gray-500 focus:border-emerald-500 focus:outline-none"
-                >{{ old('fundamentos') }}</textarea>
+                >{{ $oldEscalar('fundamentos') }}</textarea>
             </div>
 
             <div class="grid gap-4 md:grid-cols-2">
@@ -133,7 +138,7 @@
 
             <div class="grid gap-4 md:grid-cols-2">
                 <div>
-                    <label for="monto_fianza" class="block text-sm font-semibold text-gray-200 mb-1">Monto de fianza depositada</label>
+                    <label for="monto_fianza" class="block text-sm font-semibold text-gray-200 mb-1">Monto de fianza depositada (opcional)</label>
                     <input
                         type="number"
                         step="0.01"
@@ -141,8 +146,9 @@
                         max="999999.99"
                         id="monto_fianza"
                         name="monto_fianza"
-                        value="{{ old('monto_fianza', number_format($montoFianzaSugerido, 2, '.', '')) }}"
-                        class="w-full rounded-lg border border-gray-600 bg-gray-900 px-3 py-2 text-sm text-white focus:border-emerald-500 focus:outline-none"
+                        value="{{ $oldEscalar('monto_fianza') }}"
+                        placeholder="Ej. 500.00 (si aplica)"
+                        class="w-full rounded-lg border border-gray-600 bg-gray-900 px-3 py-2 text-sm text-white placeholder-gray-500 focus:border-emerald-500 focus:outline-none"
                     >
                 </div>
 
@@ -152,7 +158,7 @@
                         type="text"
                         id="referencia_fianza"
                         name="referencia_fianza"
-                        value="{{ old('referencia_fianza') }}"
+                        value="{{ $oldEscalar('referencia_fianza') }}"
                         placeholder="Ej. DEP-FIANZA-2026-01"
                         class="w-full rounded-lg border border-gray-600 bg-gray-900 px-3 py-2 text-sm text-white placeholder-gray-500 focus:border-emerald-500 focus:outline-none"
                     >

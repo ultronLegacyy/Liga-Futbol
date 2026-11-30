@@ -127,6 +127,20 @@ class RecursoInconformidadPolicy
         return Response::allow();
     }
 
+    public function verSoloPropioClub(User $usuario): bool
+    {
+        if (
+            $usuario->hasRole('Administrador General')
+            || $usuario->can('disciplina.inconformidades.resolver')
+            || $usuario->can('disciplina.recursos.resolver')
+            || $usuario->can('disciplina.expedientes')
+        ) {
+            return false;
+        }
+
+        return $this->esRolDeClub($usuario);
+    }
+
     private function esRolDeClub(User $usuario): bool
     {
         return $usuario->hasAnyRole(['Delegado del Club', 'Presidente del Club']);

@@ -2,12 +2,14 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\IndexInconformidadRequest;
 use App\Http\Requests\ResolverRecursoInconformidadRequest;
 use App\Http\Requests\StoreApelacionSegundaInstanciaRequest;
 use App\Http\Requests\StoreInconformidadRequest;
 use App\Models\Club;
 use App\Models\RecursoInconformidad;
 use App\Models\User;
+use App\Policies\RecursoInconformidadPolicy;
 use App\Services\RecursoInconformidadService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -34,25 +36,14 @@ class RecursoInconformidadController extends Controller
 
     public function __construct(
         private readonly RecursoInconformidadService $recursoService,
+        private readonly RecursoInconformidadPolicy $recursoPolicy,
     ) {
     }
 
-    public function index(Request $request): View
+    public function index(IndexInconformidadRequest $request): View
     {
-        Gate::authorize('viewAny', RecursoInconformidad::class);
-
-        $validated = $request->validate([
-            'instancia' => ['bail', 'nullable', 'string', 'in:primera,segunda'],
-            'estado' => ['bail', 'nullable', 'string', 'in:Pendiente,Admitido,Rechazado'],
-            'buscar' => ['bail', 'nullable', 'string', 'max:100'],
-        ], [
-            'instancia.string' => 'La instancia del filtro debe ser texto válido.',
-            'instancia.in' => 'La instancia seleccionada no es válida.',
-            'estado.string' => 'El estado del filtro debe ser texto válido.',
-            'estado.in' => 'El estado seleccionado no es válido.',
-            'buscar.string' => 'El texto de búsqueda no es válido.',
-            'buscar.max' => 'La búsqueda no debe superar los 100 caracteres.',
-        ]);
+        /** @var array{instancia?: string|null, estado?: string|null, buscar?: string|null} $validated */
+        $validated = $request->validated();
 
         $usuario = $request->user();
         abort_unless($usuario instanceof User, 401);
@@ -67,13 +58,7 @@ class RecursoInconformidadController extends Controller
                 'recursoSegundaInstancia:id,folio,estado,recurso_origen_id',
             ]);
 
-        if (
-            ! $usuario->hasRole('Administrador General')
-            && ! $usuario->can('disciplina.inconformidades.resolver')
-            && ! $usuario->can('disciplina.recursos.resolver')
-            && ! $usuario->can('disciplina.expedientes')
-            && $usuario->hasAnyRole(['Delegado del Club', 'Presidente del Club'])
-        ) {
+        if ($this->recursoPolicy->verSoloPropioClub($usuario)) {
             $query->where('club_apelante_id', (int) $usuario->club_id);
         }
 
@@ -128,8 +113,7 @@ class RecursoInconformidadController extends Controller
             'motivos' => RecursoInconformidad::MOTIVOS_PRIMERA_INSTANCIA,
             'partidoPreseleccionado' => $request->integer('partido_id') ?: null,
             'sancionPreseleccionada' => $request->integer('sancion_id') ?: null,
-            'plazoHoras' => (int) config('disciplina.plazo_presentacion_inconformidad_horas', 48),
-            'montoFianzaSugerido' => (float) config('disciplina.monto_fianza_sugerido', 500.00),
+            'plazoHoras' => (int) config('disciplina.plazo_presentacion_inconformidad_horas', 0),
             'requiereFianza' => (bool) config('disciplina.requiere_comprobante_fianza', true),
         ]);
     }
@@ -168,7 +152,7 @@ class RecursoInconformidadController extends Controller
             'inconformidadOriginal' => $expedienteImpugnacion['inconformidadOriginal'],
             'recursoSegundaInstancia' => $expedienteImpugnacion['recursoSegundaInstancia'],
             'historial' => $expedienteImpugnacion['historial'],
-            'plazoApelacionHoras' => (int) config('disciplina.plazo_apelacion_segunda_instancia_horas', 72),
+            'plazoApelacionHoras' => (int) config('disciplina.plazo_apelacion_segunda_instancia_horas', 0),
         ]);
     }
 

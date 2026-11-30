@@ -25,6 +25,7 @@ class RecursoInconformidadService
 {
     public function __construct(
         private readonly AuditService $auditService,
+        private readonly VigenciaSancionService $vigenciaService,
     ) {
     }
 
@@ -147,9 +148,15 @@ class RecursoInconformidadService
                             ]);
                         }
 
-                        if ($sancion === null && in_array($partido->estado, [Partido::ESTADO_BORRADOR, Partido::ESTADO_CANCELADO], true)) {
+                        if ($sancion === null && ! in_array($partido->estado, [Partido::ESTADO_FINALIZADO, Partido::ESTADO_SUSPENDIDO], true)) {
                             throw ValidationException::withMessages([
-                                'partido_id' => 'No se pueden impugnar partidos en estado borrador o cancelado sin celebración.',
+                                'partido_id' => 'Solo se pueden impugnar partidos ya celebrados (finalizados o suspendidos).',
+                            ]);
+                        }
+
+                        if ($sancion === null && $partido->fecha_partido !== null && $partido->fecha_partido->toDateString() > now(RecursoInconformidad::ZONA_HORARIA)->toDateString()) {
+                            throw ValidationException::withMessages([
+                                'partido_id' => 'No se pueden impugnar partidos programados a una fecha futura que aún no se disputan.',
                             ]);
                         }
 
@@ -168,8 +175,13 @@ class RecursoInconformidadService
                         ->where('club_apelante_id', $clubApelanteId)
                         ->where('instancia', RecursoInconformidad::INSTANCIA_PRIMERA)
                         ->where('estado', RecursoInconformidad::ESTADO_PENDIENTE)
-                        ->when($partidoId !== null, fn ($q) => $q->where('partido_id', $partidoId)->where('motivo_impugnacion', $motivoImpugnacion))
-                        ->when($partidoId === null, fn ($q) => $q->where('sancion_id', $sancionId))
+                        ->when($sancionId !== null && $motivoImpugnacion === 'sancion', fn ($q) => $q->where('sancion_id', $sancionId))
+                        ->when(
+                            ! ($sancionId !== null && $motivoImpugnacion === 'sancion'),
+                            fn ($q) => $partidoId !== null
+                                ? $q->where('partido_id', $partidoId)->where('motivo_impugnacion', $motivoImpugnacion)
+                                : $q->where('sancion_id', $sancionId)
+                        )
                         ->exists();
 
                     if ($duplicada) {
@@ -192,7 +204,7 @@ class RecursoInconformidadService
 
                     $montoFianza = isset($datos['monto_fianza']) && $datos['monto_fianza'] !== ''
                         ? number_format((float) $datos['monto_fianza'], 2, '.', '')
-                        : number_format((float) config('disciplina.monto_fianza_sugerido', 500.00), 2, '.', '');
+                        : null;
 
                     $recurso = RecursoInconformidad::query()->create([
                         'folio' => null,
@@ -218,10 +230,6 @@ class RecursoInconformidadService
                     $folio = sprintf('INC-%d-%04d', now(RecursoInconformidad::ZONA_HORARIA)->year, $recurso->id);
                     $recurso->update(['folio' => $folio]);
 
-                    $notaCautelar = config('disciplina.suspender_sancion_en_tramite', false)
-                        ? ' Efecto cautelar activo según reglamento configurado.'
-                        : '';
-
                     HistorialRecursoInconformidad::query()->create([
                         'recurso_id' => $recurso->id,
                         'recurso_original_id' => $recurso->id,
@@ -229,9 +237,9 @@ class RecursoInconformidadService
                         'tipo_evento' => 'presentacion_primera_instancia',
                         'estado_anterior' => null,
                         'estado_nuevo' => RecursoInconformidad::ESTADO_PENDIENTE,
-                        'detalle' => 'Inconformidad registrada en primera instancia ('.RecursoInconformidad::ETIQUETAS_MOTIVO[$motivoImpugnacion].").{$notaCautelar}",
+                        'detalle' => 'Inconformidad registrada en primera instancia ('.RecursoInconformidad::ETIQUETAS_MOTIVO[$motivoImpugnacion].').',
                         'usuario_id' => $usuario->id,
-                        'rol_usuario' => $usuario->getRoleNames()->first() ?? 'Delegado del Club',
+                        'rol_usuario' => $usuario->hasRole('Delegado del Club') ? 'Delegado del Club' : ($usuario->getRoleNames()->first() ?? 'Delegado del Club'),
                     ]);
 
                     return $recurso->fresh([
@@ -335,7 +343,7 @@ class RecursoInconformidadService
                         ]);
                     }
 
-                    $plazoApelacion = (int) config('disciplina.plazo_apelacion_segunda_instancia_horas', 72);
+                    $plazoApelacion = (int) config('disciplina.plazo_apelacion_segunda_instancia_horas', 0);
                     if ($origen->plazoApelacionVencido()) {
                         throw ValidationException::withMessages([
                             'fundamentos' => "El plazo reglamentario de {$plazoApelacion} horas para apelar en segunda instancia ya venció.",
@@ -479,9 +487,12 @@ class RecursoInconformidadService
      */
     public function partidosImpugnablesParaUsuario(User $usuario): Collection
     {
+        $hoy = now(RecursoInconformidad::ZONA_HORARIA)->toDateString();
+
         $query = Partido::query()
             ->with(['local:id,nombre,club_id', 'visitante:id,nombre,club_id', 'jornada:id,numero_jornada'])
-            ->whereNotIn('estado', [Partido::ESTADO_BORRADOR, Partido::ESTADO_CANCELADO])
+            ->whereIn('estado', [Partido::ESTADO_FINALIZADO, Partido::ESTADO_SUSPENDIDO])
+            ->whereDate('fecha_partido', '<=', $hoy)
             ->orderByDesc('fecha_partido')
             ->orderByDesc('id');
 
@@ -607,6 +618,7 @@ class RecursoInconformidadService
             ): RecursoInconformidad {
                 $bloqueado = RecursoInconformidad::query()
                     ->with([
+                        'recursoOrigen',
                         'partido.jornada.grupo.temporada',
                         'partido.jornada.grupo.categoria.temporada',
                         'expediente.partido.jornada.grupo.temporada',
@@ -629,6 +641,17 @@ class RecursoInconformidadService
                     ]);
                 }
 
+                if (
+                    $instanciaEsperada === RecursoInconformidad::INSTANCIA_SEGUNDA
+                    && $bloqueado->recursoOrigen !== null
+                    && $bloqueado->recursoOrigen->resuelto_por_usuario_id !== null
+                    && (int) $bloqueado->recursoOrigen->resuelto_por_usuario_id === (int) $usuario->id
+                ) {
+                    throw ValidationException::withMessages([
+                        'recurso' => 'La misma persona que resolvió la primera instancia no puede resolver el recurso en segunda instancia.',
+                    ]);
+                }
+
                 $temporada = $bloqueado->temporadaRelacionada();
                 if ($temporada !== null && $temporada->estado === 'cerrada') {
                     throw ValidationException::withMessages([
@@ -636,7 +659,15 @@ class RecursoInconformidadService
                     ]);
                 }
 
-                $cargo = $usuario->getRoleNames()->first() ?? $cargoPorDefecto;
+                $cargo = match ($instanciaEsperada) {
+                    RecursoInconformidad::INSTANCIA_PRIMERA => $usuario->hasRole('Tribunal de Penas')
+                        ? 'Tribunal de Penas'
+                        : ($usuario->hasRole('Administrador General') ? 'Administrador General' : $cargoPorDefecto),
+                    RecursoInconformidad::INSTANCIA_SEGUNDA => $usuario->hasRole('Presidente')
+                        ? 'Presidente'
+                        : ($usuario->hasRole('Administrador General') ? 'Administrador General' : $cargoPorDefecto),
+                    default => $cargoPorDefecto,
+                };
 
                 $bloqueado->update([
                     'estado' => $nuevoEstado,
@@ -651,14 +682,15 @@ class RecursoInconformidadService
                     $nuevoEstado === RecursoInconformidad::ESTADO_ADMITIDO
                     && ! empty($datos[$claveRevocacionSancion])
                     && $bloqueado->sancion !== null
-                    && $bloqueado->sancion->estado === Sancion::ESTADO_VIGENTE
                 ) {
-                    $bloqueado->sancion->update([
-                        'estado' => Sancion::ESTADO_CANCELADA,
-                        'publicada_en_boletin' => false,
-                    ]);
+                    $cancelada = $this->vigenciaService->cancelarSancionPorRecurso(
+                        $bloqueado->sancion,
+                        "Cancelación de sanción #{$bloqueado->sancion->id} por resolución favorable de {$bloqueado->folio}."
+                    );
 
-                    $detalleHistorial .= "\n\n[Efecto disciplinario] Sanción #{$bloqueado->sancion->id} cancelada y retirada del boletín oficial.";
+                    if ($cancelada) {
+                        $detalleHistorial .= "\n\n[Efecto disciplinario] Sanción #{$bloqueado->sancion->id} cancelada y retirada del boletín oficial.";
+                    }
                 }
 
                 HistorialRecursoInconformidad::query()->create([
@@ -684,7 +716,7 @@ class RecursoInconformidadService
         string $motivoImpugnacion,
         bool $partidoSolicitadoExplicito
     ): void {
-        $plazoHoras = (int) config('disciplina.plazo_presentacion_inconformidad_horas', 48);
+        $plazoHoras = (int) config('disciplina.plazo_presentacion_inconformidad_horas', 0);
         if ($plazoHoras <= 0) {
             return;
         }

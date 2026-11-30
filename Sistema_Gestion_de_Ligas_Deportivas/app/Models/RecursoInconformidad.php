@@ -176,7 +176,7 @@ class RecursoInconformidad extends Model
 
     public function fechaLimiteApelacion(): ?\Illuminate\Support\Carbon
     {
-        $plazoHoras = (int) config('disciplina.plazo_apelacion_segunda_instancia_horas', 72);
+        $plazoHoras = (int) config('disciplina.plazo_apelacion_segunda_instancia_horas', 0);
         if ($plazoHoras <= 0 || $this->resuelto_en === null || ! $this->esPrimeraInstancia()) {
             return null;
         }

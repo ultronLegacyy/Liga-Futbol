@@ -152,7 +152,7 @@
 
                     <div>
                         <label for="resolucion_primera" class="block text-xs font-semibold text-gray-200 mb-1">Resolución motivada *</label>
-                        <textarea id="resolucion_primera" name="resolucion" rows="4" required minlength="15" placeholder="Fundamentación y puntos resolutivos del Tribunal de Penas..." class="w-full rounded-lg border border-gray-600 bg-gray-900 px-3 py-2 text-sm text-white focus:border-cyan-500 focus:outline-none">{{ old('resolucion') }}</textarea>
+                        <textarea id="resolucion_primera" name="resolucion" rows="4" required minlength="15" placeholder="Fundamentación y puntos resolutivos del Tribunal de Penas..." class="w-full rounded-lg border border-gray-600 bg-gray-900 px-3 py-2 text-sm text-white focus:border-cyan-500 focus:outline-none">{{ is_scalar(old('resolucion')) ? (string) old('resolucion') : '' }}</textarea>
                     </div>
 
                     <div class="flex justify-end">
@@ -237,7 +237,7 @@
 
                         <div>
                             <label for="resolucion_segunda" class="block text-xs font-semibold text-gray-200 mb-1">Dictamen definitivo de segunda instancia *</label>
-                            <textarea id="resolucion_segunda" name="resolucion" rows="4" required minlength="15" placeholder="Fundamentación definitiva en segunda instancia..." class="w-full rounded-lg border border-gray-600 bg-gray-900 px-3 py-2 text-sm text-white focus:border-indigo-500 focus:outline-none">{{ old('resolucion') }}</textarea>
+                            <textarea id="resolucion_segunda" name="resolucion" rows="4" required minlength="15" placeholder="Fundamentación definitiva en segunda instancia..." class="w-full rounded-lg border border-gray-600 bg-gray-900 px-3 py-2 text-sm text-white focus:border-indigo-500 focus:outline-none">{{ is_scalar(old('resolucion')) ? (string) old('resolucion') : '' }}</textarea>
                         </div>
 
                         <div class="flex justify-end">
@@ -278,7 +278,7 @@
                         @csrf
                         <div>
                             <label for="fundamentos_apelacion" class="block text-xs font-semibold text-gray-200 mb-1">Agravios y argumentos de apelación *</label>
-                            <textarea id="fundamentos_apelacion" name="fundamentos" rows="4" required minlength="15" placeholder="Exponga por qué solicita revocar el fallo de primera instancia..." class="w-full rounded-lg border border-gray-600 bg-gray-900 px-3 py-2 text-sm text-white focus:border-amber-500 focus:outline-none">{{ old('fundamentos') }}</textarea>
+                            <textarea id="fundamentos_apelacion" name="fundamentos" rows="4" required minlength="15" placeholder="Exponga por qué solicita revocar el fallo de primera instancia..." class="w-full rounded-lg border border-gray-600 bg-gray-900 px-3 py-2 text-sm text-white focus:border-amber-500 focus:outline-none">{{ is_scalar(old('fundamentos')) ? (string) old('fundamentos') : '' }}</textarea>
                         </div>
 
                         <div>

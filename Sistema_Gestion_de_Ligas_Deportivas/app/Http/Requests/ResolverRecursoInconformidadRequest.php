@@ -21,7 +21,7 @@ class ResolverRecursoInconformidadRequest extends FormRequest
      */
     protected function camposDeTexto(): array
     {
-        return ['estado', 'resolucion'];
+        return ['estado', 'resolucion', 'anular_sancion_vinculada', 'revocar_sancion_vinculada'];
     }
 
     public function authorize(): Response
@@ -31,7 +31,7 @@ class ResolverRecursoInconformidadRequest extends FormRequest
             return Response::deny('No se identificó el registro de inconformidad o recurso.');
         }
 
-        if ($recurso->esSegundaInstancia()) {
+        if ($this->routeIs('disciplina.inconformidades.resolver-segunda')) {
             return Gate::inspect('resolverSegundaInstancia', $recurso);
         }
 

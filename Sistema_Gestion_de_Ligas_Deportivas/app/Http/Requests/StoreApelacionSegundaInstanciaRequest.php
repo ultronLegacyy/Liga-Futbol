@@ -52,13 +52,17 @@ class StoreApelacionSegundaInstanciaRequest extends FormRequest
      */
     public function messages(): array
     {
+        $maxKb = (int) config('disciplina.tamano_maximo_archivo_kb', 5120);
+        $maxMb = rtrim(rtrim(number_format($maxKb / 1024, 2, '.', ''), '0'), '.');
+
         return [
             'fundamentos.required' => 'Debe expresar los agravios y fundamentos de la apelación en segunda instancia.',
             'fundamentos.min' => 'Los fundamentos de apelación deben contener al menos 15 caracteres.',
             'fundamentos.max' => 'Los fundamentos no deben superar los 4,000 caracteres.',
             'evidencia_pdf.file' => 'La evidencia adicional debe ser un archivo válido.',
+            'evidencia_pdf.uploaded' => "No se pudo subir la evidencia adicional; verifica que no exceda el tamaño máximo permitido ({$maxMb} MB).",
             'evidencia_pdf.mimes' => 'La evidencia adicional debe ser un archivo PDF, JPG o PNG.',
-            'evidencia_pdf.max' => 'La evidencia adicional no debe superar el tamaño máximo permitido.',
+            'evidencia_pdf.max' => "La evidencia adicional no debe superar el tamaño máximo permitido ({$maxMb} MB).",
         ];
     }
 }
