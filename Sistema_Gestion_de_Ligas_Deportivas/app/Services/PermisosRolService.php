@@ -35,7 +35,6 @@ class PermisosRolService
         'campos.eliminar',
         'roles.ver', 'roles.crear', 'roles.editar', 'roles.eliminar', 'roles.asignar_permiso',
         'auditoria.ver',
-        'disciplina.ver',
     ];
 
     public function __construct(
@@ -79,6 +78,10 @@ class PermisosRolService
         'asistencia' => 'Registrar asistencia',
         'acuerdos.registrar' => 'Registrar acuerdos y comunicados',
         'acuerdos.autorizar' => 'Autorizar reglas permanentes',
+        // Inconformidades y recursos (HU-048, HU-049)
+        'inconformidades.crear' => 'Presentar inconformidades y apelaciones',
+        'inconformidades.resolver' => 'Resolver inconformidades (1.ª instancia)',
+        'recursos.resolver' => 'Resolver recursos (2.ª instancia)',
     ];
 
     /**

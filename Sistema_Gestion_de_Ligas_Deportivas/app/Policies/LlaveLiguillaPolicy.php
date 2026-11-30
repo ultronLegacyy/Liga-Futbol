@@ -9,7 +9,7 @@ use Illuminate\Auth\Access\Response;
 
 /**
  * HU-055 y HU-056: generar las llaves de liguilla y crear sus rondas. Lo hace quien puede modificar la temporada
- * (Presidente y Administrador General, D-043 y decisión 4 de Daniel), nunca en una temporada cerrada; el mensaje habla
+ * (Presidente y Administrador General, decisión de Daniel del 23/11 (HU-055)), nunca en una temporada cerrada; el mensaje habla
  * de la liguilla, no de temporadas. HU-060: lo mismo para la liguilla de consolación y el Campeón de Campeones.
  */
 class LlaveLiguillaPolicy

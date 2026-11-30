@@ -15,6 +15,7 @@ use App\Http\Controllers\CierreCedulaController;
 use App\Http\Controllers\CategoriaController;
 use App\Http\Controllers\ClubController;
 use App\Http\Controllers\ComunicadoController;
+use App\Http\Controllers\ElegibilidadEquipoController;
 use App\Http\Controllers\EquipoController;
 use App\Http\Controllers\EstadisticasGrupoController;
 use App\Http\Controllers\GoleoTemporadaController;
@@ -32,8 +33,10 @@ use App\Http\Controllers\PersonaController;
 use App\Http\Controllers\MiClubController;
 use App\Http\Controllers\PanelController;
 use App\Http\Controllers\PortalController;
+use App\Http\Controllers\PropuestaAscensoDescensoController;
 use App\Http\Controllers\PreferenciaEquipoController;
 use App\Http\Controllers\RecuperacionContrasenaController;
+use App\Http\Controllers\RecursoInconformidadController;
 use App\Http\Controllers\RegistroCorreoController;
 use App\Http\Controllers\SegundoFactorController;
 use App\Http\Controllers\ReporteFinancieroController;
@@ -188,6 +191,13 @@ Route::middleware(['auth'])->group(function () {
         Route::post('/grupos/{grupo}/liguilla', [LiguillaController::class, 'store'])
             ->whereNumber('grupo')
             ->name('grupos.liguilla.store');
+        // Propuestas de ascenso y descenso, versionadas con sus reglas (HU-057, RF-11.3)
+        Route::get('/grupos/{grupo}/ascenso-descenso', [PropuestaAscensoDescensoController::class, 'show'])
+            ->whereNumber('grupo')
+            ->name('grupos.ascenso-descenso');
+        Route::post('/grupos/{grupo}/ascenso-descenso', [PropuestaAscensoDescensoController::class, 'store'])
+            ->whereNumber('grupo')
+            ->name('grupos.ascenso-descenso.store');
         // Rondas de la liguilla: avances, eliminaciones, campeón y subcampeón (HU-056, RF-11.2)
         Route::post('/grupos/{grupo}/liguilla/rondas', [LiguillaController::class, 'crearRonda'])
             ->whereNumber('grupo')
@@ -249,6 +259,10 @@ Route::middleware(['auth'])->group(function () {
         // Historial de equipos por temporada (HU-015, RF-03.4)
         Route::get('/historial-equipos', [HistorialEquipoController::class, 'index'])->name('equipos.historial.index');
         Route::get('/historial-equipos/{equipo}', [HistorialEquipoController::class, 'show'])->name('equipos.historial.show');
+        // Elegibilidad de los jugadores del equipo antes de participar (HU-019, RF-04.4)
+        Route::get('/equipos/{equipo}/elegibilidad', [ElegibilidadEquipoController::class, 'show'])
+            ->whereNumber('equipo')
+            ->name('equipos.elegibilidad');
 
         // Padrón de árbitros y su asignación a partidos programados (HU-026, RF-06.1)
         Route::get('/arbitros/asignaciones', [ArbitroController::class, 'asignaciones'])
@@ -362,6 +376,32 @@ Route::middleware(['auth'])->group(function () {
         Route::post('/disciplina/sanciones/{sancion}/despublicar', [BoletinCastigadosController::class, 'despublicar'])
             ->whereNumber('sancion')
             ->name('disciplina.sanciones.despublicar');
+
+        // Inconformidades de primera instancia (HU-048) y recursos de segunda instancia (HU-049 / RF-10.5)
+        Route::get('/disciplina/inconformidades', [RecursoInconformidadController::class, 'index'])
+            ->name('disciplina.inconformidades.index');
+        Route::get('/disciplina/inconformidades/crear', [RecursoInconformidadController::class, 'create'])
+            ->name('disciplina.inconformidades.create');
+        Route::post('/disciplina/inconformidades', [RecursoInconformidadController::class, 'store'])
+            ->name('disciplina.inconformidades.store');
+        Route::get('/disciplina/inconformidades/{recurso}', [RecursoInconformidadController::class, 'show'])
+            ->whereNumber('recurso')
+            ->name('disciplina.inconformidades.show');
+        Route::post('/disciplina/inconformidades/{recurso}/resolver-primera', [RecursoInconformidadController::class, 'resolverPrimera'])
+            ->whereNumber('recurso')
+            ->name('disciplina.inconformidades.resolver-primera');
+        Route::post('/disciplina/inconformidades/{recurso}/apelar', [RecursoInconformidadController::class, 'apelar'])
+            ->whereNumber('recurso')
+            ->name('disciplina.inconformidades.apelar');
+        Route::post('/disciplina/inconformidades/{recurso}/resolver-segunda', [RecursoInconformidadController::class, 'resolverSegunda'])
+            ->whereNumber('recurso')
+            ->name('disciplina.inconformidades.resolver-segunda');
+        Route::get('/disciplina/inconformidades/{recurso}/evidencia', [RecursoInconformidadController::class, 'evidencia'])
+            ->whereNumber('recurso')
+            ->name('disciplina.inconformidades.evidencia');
+        Route::get('/disciplina/inconformidades/{recurso}/fianza', [RecursoInconformidadController::class, 'fianza'])
+            ->whereNumber('recurso')
+            ->name('disciplina.inconformidades.fianza');
 
         Route::get('/partidos/{partido}/arbitro', [ArbitroController::class, 'editarAsignacion'])
             ->name('partidos.arbitro.edit');

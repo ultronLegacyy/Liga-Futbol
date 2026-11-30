@@ -167,6 +167,9 @@ class RoleAndPermissionSeeder extends Seeder
             'disciplina.ver',
             'disciplina.expedientes',
             'disciplina.sancionar',
+            'disciplina.inconformidades.crear',
+            'disciplina.inconformidades.resolver',
+            'disciplina.recursos.resolver',
 
             // Modulo Finanzas, Tesoreria y Cobros
             'finanzas.ver',
@@ -218,6 +221,9 @@ class RoleAndPermissionSeeder extends Seeder
             // «validación de acuerdos extraordinarios»). Respuesta 33 del Product Owner en la revisión del #73.
             'asambleas.ver',
             'asambleas.acuerdos.autorizar',
+            // RF-10.5 / HU-049: segunda instancia institucional (Presidente como rol más cercano de sección 2.3; configurable vía HU-083)
+            'disciplina.ver',
+            'disciplina.recursos.resolver',
         ];
         $this->sincronizar($rolesCreados['Presidente'], $permisosPresidente);
 
@@ -350,7 +356,7 @@ class RoleAndPermissionSeeder extends Seeder
         ];
         $this->sincronizar($rolesCreados['Comisión Arbitral'], $permisosComisionArbitral);
 
-        // Rol Tribunal de Penas: organo sancionador autonomo, resolucion de incidentes, expedientes y sanciones oficiales
+        // Rol Tribunal de Penas: organo sancionador autonomo, resolucion de incidentes, expedientes, sanciones e inconformidades (1a instancia)
         $permisosTribunalPenas = [
             'temporadas.ver',
             'convocatorias.ver',
@@ -364,6 +370,7 @@ class RoleAndPermissionSeeder extends Seeder
             'disciplina.ver',
             'disciplina.expedientes',
             'disciplina.sancionar',
+            'disciplina.inconformidades.resolver',
         ];
         $this->sincronizar($rolesCreados['Tribunal de Penas'], $permisosTribunalPenas);
 
@@ -380,10 +387,11 @@ class RoleAndPermissionSeeder extends Seeder
             'equipos.ver',
             'jugadores.ver',
             'campos.ver',
+            'disciplina.ver',
         ];
         $this->sincronizar($rolesCreados['Presidente del Club'], $permisosPresidenteClub);
 
-        // Rol Delegado del Club (Titular / Suplente): enlace operativo, altas de jugadores, registro de equipos y consulta deportiva
+        // Rol Delegado del Club (Titular / Suplente): enlace operativo, altas de jugadores, registro de equipos, inconformidades y consulta deportiva
         $permisosDelegadoClub = [
             'temporadas.ver',
             'convocatorias.ver',
@@ -398,6 +406,8 @@ class RoleAndPermissionSeeder extends Seeder
             'jugadores.crear',
             'jugadores.transferir',
             'campos.ver',
+            'disciplina.ver',
+            'disciplina.inconformidades.crear',
         ];
         $this->sincronizar($rolesCreados['Delegado del Club'], $permisosDelegadoClub);
 

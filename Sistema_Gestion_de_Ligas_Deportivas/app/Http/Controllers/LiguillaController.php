@@ -19,7 +19,7 @@ use Illuminate\View\View;
  * HU-056 (RF-11.2): rondas, avances, eliminados, campeón y subcampeón.
  * HU-060 (RF-11.6): lo mismo para la liguilla de consolación y el Campeón de Campeones; la fase llega en la ruta.
  * Consultar pide el permiso del grupo; generar y crear rondas, LlaveLiguillaPolicy (Presidente y Administrador
- * General, D-043), que además rechaza una temporada cerrada.
+ * General, decisión de Daniel del 23/11), que además rechaza una temporada cerrada.
  */
 class LiguillaController extends Controller
 {
