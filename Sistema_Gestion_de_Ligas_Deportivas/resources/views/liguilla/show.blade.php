@@ -60,7 +60,13 @@
             <div class="rounded-lg border border-yellow-500/40 bg-yellow-500/10 p-4" data-campeones>
                 <p class="text-lg font-bold text-yellow-200">Campeón de Campeones: {{ $primera->avanza?->nombre }}</p>
                 <p class="text-sm text-yellow-100">
-                    {{ $primera->esPaseDirecto() ? 'Ganó la liga y la liguilla, así que es Campeón de Campeones sin jugar.' : 'Ganó el partido de Campeón de Campeones.' }}
+                    @if ($primera->esPaseDirecto())
+                        Ganó la liga y la liguilla, así que es Campeón de Campeones sin jugar.
+                    @elseif ($primera->marcador_global_local === $primera->marcador_global_visitante)
+                        Empataron {{ $primera->marcador_global_local }}-{{ $primera->marcador_global_visitante }}: gana el mejor ubicado en la tabla general.
+                    @else
+                        Ganó el partido de Campeón de Campeones.
+                    @endif
                 </p>
             </div>
         @elseif ($campeones !== null)

@@ -82,11 +82,34 @@ class LiguillaService
         array_push($problemas, ...$this->problemasDeLaFaseRegular($grupo));
 
         $regla = $this->tablas->reglaVigenteOpcional($grupo);
+
+        // La consolación sigue a la liguilla ya generada y usa su misma versión de reglas: si las reglas cambian después,
+        // el corte no se mueve y ningún equipo queda en las dos fases (ni otro fuera de ambas)
+        $equiposLiguilla = collect();
+        if ($tipo === FaseTorneo::CONSOLACION) {
+            $llavesLiguilla = LlaveLiguilla::query()->with('regla')->where('grupo_id', $grupo->id)
+                ->whereHas('fase', fn ($fase) => $fase->where('tipo', FaseTorneo::LIGUILLA))->orderBy('orden')->get();
+
+            if ($llavesLiguilla->isEmpty()) {
+                $problemas[] = 'Primero genera la liguilla del grupo: la consolación toma los lugares que siguen a ella.';
+            } else {
+                $regla = $llavesLiguilla->first()->regla ?? $regla;
+                $equiposLiguilla = $llavesLiguilla->flatMap(fn (LlaveLiguilla $llave): array => [$llave->equipo_local_id, $llave->equipo_visitante_id])
+                    ->filter()->unique()->sort()->values();
+            }
+        }
+
         if ($regla === null) {
             $problemas[] = 'La temporada no tiene reglas de puntos configuradas para calcular la tabla final.';
         }
 
         $tabla = $regla === null ? [] : $this->tablas->calcular($grupo, $regla);
+
+        // Con la misma versión de reglas, la tabla aún puede cambiar (por ejemplo, un resultado corregido con HU-039)
+        if ($equiposLiguilla->isNotEmpty()
+            && collect(array_slice($tabla, 0, $clasifican))->pluck('equipo_id')->sort()->values()->all() !== $equiposLiguilla->all()) {
+            $problemas[] = "La tabla del grupo cambió desde que se generó la liguilla: los {$clasifican} primeros lugares ya no son los equipos de la liguilla. Revisa la tabla antes de generar la consolación.";
+        }
 
         // La consolación toma los lugares siguientes a la liguilla; con menos equipos, juegan los que haya
         [$desde, $hasta] = $tipo === FaseTorneo::LIGUILLA

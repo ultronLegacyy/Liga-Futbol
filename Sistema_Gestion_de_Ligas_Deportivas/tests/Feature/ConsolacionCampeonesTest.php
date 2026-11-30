@@ -51,6 +51,7 @@ class ConsolacionCampeonesTest extends TestCase
     public function test_la_consolacion_de_los_lugares_9_a_16_da_un_campeon_alterno(): void
     {
         $this->grupoDe(16);
+        $this->generar('liguilla')->assertSessionHas('success');
 
         $this->generar('consolacion')->assertSessionHas('success', 'Se generaron 4 llave(s) de liguilla de consolación.');
         $this->assertSame([[1, 'E9', 9, 'E16', 16], [2, 'E10', 10, 'E15', 15], [3, 'E11', 11, 'E14', 14], [4, 'E12', 12, 'E13', 13]], $this->cruces(FaseTorneo::CONSOLACION, 1));
@@ -71,13 +72,15 @@ class ConsolacionCampeonesTest extends TestCase
             ->assertSee('Campeón alterno: E10')
             ->assertSee('Subcampeón de consolación: E9')
             ->assertSee('La liguilla de consolación terminó: la final ya tiene resultado oficial.');
-        $this->assertSame(0, LlaveLiguilla::query()->where('grupo_id', $this->grupo->id)->whereHas('fase', fn ($fase) => $fase->where('tipo', FaseTorneo::LIGUILLA))->count());
+        // La consolación no toca la liguilla: siguen solo sus 4 llaves de la primera ronda
+        $this->assertSame(4, LlaveLiguilla::query()->where('grupo_id', $this->grupo->id)->whereHas('fase', fn ($fase) => $fase->where('tipo', FaseTorneo::LIGUILLA))->count());
     }
 
     // CA1 con menos equipos: juegan los que haya y, si no son 2, 4 u 8, el mejor ubicado pasa directo; sin al menos 2, no hay consolación
     public function test_con_menos_de_8_equipos_la_consolacion_juega_con_los_que_hay(): void
     {
         $this->grupoDe(11);
+        $this->generar('liguilla')->assertSessionHas('success');
 
         $this->actingAs($this->presidente)->get(route('grupos.consolacion', $this->grupo))
             ->assertOk()
@@ -91,18 +94,20 @@ class ConsolacionCampeonesTest extends TestCase
         $this->assertSame([[3, 'E9', 9, 'E11', 11]], $this->cruces(FaseTorneo::CONSOLACION, 2));
 
         $this->grupoDe(9);
+        $this->generar('liguilla')->assertSessionHas('success');
         $this->assertSame(
             ['Después de los 8 lugares de la liguilla quedan 1 equipo(s) en la tabla: la liguilla de consolación necesita al menos 2.'],
             app(LiguillaService::class)->revisar($this->grupo, FaseTorneo::CONSOLACION)['problemas'],
         );
         $this->generar('consolacion')->assertSessionHasErrors('liguilla');
-        $this->assertSame(0, LlaveLiguilla::query()->where('grupo_id', $this->grupo->id)->count());
+        $this->assertSame(0, $this->llaves(FaseTorneo::CONSOLACION)->count());
     }
 
     // Decisión de Daniel (27/11): los lugares salen de la configuración del grupo (HU-008), siguientes a la liguilla
     public function test_la_consolacion_usa_los_lugares_que_configura_el_grupo(): void
     {
         $this->grupoDe(16, liguilla: 4, consolacion: 4);
+        $this->generar('liguilla')->assertSessionHas('success');
         $revision = app(LiguillaService::class)->revisar($this->grupo, FaseTorneo::CONSOLACION);
         $this->assertSame([5, 8], [$revision['desde'], $revision['hasta']]);
         $this->assertSame([['E5', 'E8'], ['E6', 'E7']], array_map(fn (array $cruce) => [$cruce['local']['nombre'], $cruce['visitante']['nombre'] ?? null], $revision['cruces']));
@@ -114,10 +119,52 @@ class ConsolacionCampeonesTest extends TestCase
         );
     }
 
+    // Revisión del #121: la consolación sigue a la liguilla ya generada, con su misma versión de reglas
+    public function test_la_consolacion_usa_la_version_de_reglas_de_la_liguilla_y_la_exige_primero(): void
+    {
+        $this->grupoDe(16);
+        $this->assertContains(
+            'Primero genera la liguilla del grupo: la consolación toma los lugares que siguen a ella.',
+            app(LiguillaService::class)->revisar($this->grupo, FaseTorneo::CONSOLACION)['problemas'],
+        );
+        $this->generar('consolacion')->assertSessionHasErrors('liguilla');
+        $this->assertSame(0, LlaveLiguilla::query()->where('grupo_id', $this->grupo->id)->count());
+
+        $this->generar('liguilla')->assertSessionHas('success');
+        // Una versión nueva que invierte la tabla: con ella, los lugares 9 a 16 serían los equipos de la liguilla
+        $this->reglas($this->grupo->temporada, [0, 1, 3], ['diferencia_goles', 'goles_favor'], 2);
+
+        $this->generar('consolacion')->assertSessionHas('success');
+        $this->assertSame([[1, 'E9', 9, 'E16', 16], [2, 'E10', 10, 'E15', 15], [3, 'E11', 11, 'E14', 14], [4, 'E12', 12, 'E13', 13]], $this->cruces(FaseTorneo::CONSOLACION, 1));
+        $this->assertSame([1], $this->llaves(FaseTorneo::CONSOLACION)->pluck('regla_version')->unique()->values()->all());
+
+        $liguilla = $this->llaves(FaseTorneo::LIGUILLA)->flatMap(fn (LlaveLiguilla $llave): array => [$llave->equipo_local_id, $llave->equipo_visitante_id]);
+        $consolacion = $this->llaves(FaseTorneo::CONSOLACION)->flatMap(fn (LlaveLiguilla $llave): array => [$llave->equipo_local_id, $llave->equipo_visitante_id]);
+        $this->assertSame([], $liguilla->filter()->intersect($consolacion->filter())->values()->all());
+    }
+
+    // Revisión del #121: si la tabla cambió después de la liguilla (por ejemplo, un resultado corregido), no se genera
+    public function test_la_consolacion_se_rechaza_si_la_tabla_cambio_desde_la_liguilla(): void
+    {
+        $this->grupoDe(16);
+        $this->generar('liguilla')->assertSessionHas('success');
+
+        // El 9.° le gana 5-0 al 8.°: quedan empatados a puntos y el 9.° sube por diferencia de goles
+        $this->resultado($this->grupo, 500, $this->equipos['E9'], 5, 0, $this->equipos['E8']);
+
+        $this->assertContains(
+            'La tabla del grupo cambió desde que se generó la liguilla: los 8 primeros lugares ya no son los equipos de la liguilla. Revisa la tabla antes de generar la consolación.',
+            app(LiguillaService::class)->revisar($this->grupo, FaseTorneo::CONSOLACION)['problemas'],
+        );
+        $this->generar('consolacion')->assertSessionHasErrors('liguilla');
+        $this->assertSame(0, $this->llaves(FaseTorneo::CONSOLACION)->count());
+    }
+
     // Decisión 3 también en la consolación: si empatan, avanza el mejor ubicado de la tabla general
     public function test_en_empate_avanza_el_mejor_ubicado_en_la_consolacion(): void
     {
         $this->grupoDe(16);
+        $this->generar('liguilla')->assertSessionHas('success');
         $this->generar('consolacion');
         $this->crearRonda('consolacion');
 
@@ -213,6 +260,9 @@ class ConsolacionCampeonesTest extends TestCase
         $this->jugar(FaseTorneo::CAMPEON_DE_CAMPEONES, 1, 1, 1);
 
         $this->assertSame($this->equipos['E1']->id, $this->llave(FaseTorneo::CAMPEON_DE_CAMPEONES, 1)->avanza_equipo_id);
+        $this->actingAs($this->presidente)->get(route('grupos.campeon-de-campeones', $this->grupo))->assertOk()
+            ->assertSee('Empataron 1-1: gana el mejor ubicado en la tabla general.')
+            ->assertDontSee('Ganó el partido de Campeón de Campeones.');
     }
 
     // CA3 y decisión 6: goleo de la fase regular de todos los grupos de la categoría; no cuentan la liguilla, los autogoles ni lo no validado
@@ -298,6 +348,7 @@ class ConsolacionCampeonesTest extends TestCase
         }
         $this->assertSame(0, LlaveLiguilla::query()->where('grupo_id', $this->grupo->id)->count());
 
+        $this->generar('liguilla')->assertSessionHas('success');
         $this->actingAs($this->usuario('Administrador General'))->post(route('grupos.consolacion.store', $this->grupo))->assertSessionHas('success');
 
         $this->grupo->temporada->update(['estado' => 'cerrada']);

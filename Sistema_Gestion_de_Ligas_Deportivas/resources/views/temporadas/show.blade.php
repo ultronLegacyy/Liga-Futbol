@@ -194,6 +194,8 @@
                 >
                     {{ $temporada->estado === 'cerrada' ? 'Campeones de goleo' : 'Líderes de goleo' }}
                 </a>
+            @endcan
+
             @can('programarMasivo', $temporada)
                 <form action="{{ route('temporadas.asignar-horarios-masivo', $temporada) }}" method="POST" class="inline-flex items-center gap-2">
                     @csrf
