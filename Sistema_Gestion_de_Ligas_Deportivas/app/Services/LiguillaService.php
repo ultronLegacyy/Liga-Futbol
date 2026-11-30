@@ -2,11 +2,9 @@
 
 namespace App\Services;
 
-use App\Models\Equipo;
 use App\Models\FaseTorneo;
 use App\Models\Grupo;
 use App\Models\LlaveLiguilla;
-use App\Models\Partido;
 use App\Models\ReglaTemporada;
 use App\Models\Temporada;
 use App\Models\User;
@@ -25,6 +23,7 @@ class LiguillaService
     public function __construct(
         private readonly AuditService $auditoria,
         private readonly TablaPosicionesService $tablas,
+        private readonly FaseRegularService $faseRegular,
     ) {
     }
 
@@ -62,7 +61,7 @@ class LiguillaService
             $problemas[] = 'El número de equipos que clasifican debe ser par para formar los cruces (por ejemplo, 1° vs 8°).';
         }
 
-        array_push($problemas, ...$this->problemasDeLaFaseRegular($grupo));
+        array_push($problemas, ...$this->faseRegular->problemas($grupo));
 
         $regla = $this->tablas->reglaVigenteOpcional($grupo);
         if ($regla === null) {
@@ -109,54 +108,6 @@ class LiguillaService
         }
 
         return $potencia === $clasifican ? 0 : 2 * $potencia - $clasifican;
-    }
-
-    /**
-     * Fin de la fase regular (decisión de Daniel, 23/11): no queda ningún partido pendiente en el grupo y cada par de
-     * equipos tiene al menos un partido con resultado oficial o cancelado. Sirve igual para una o dos vueltas del
-     * formato «Todos contra todos», que hoy es el único (Grupo::FORMATOS).
-     *
-     * @return list<string>
-     */
-    private function problemasDeLaFaseRegular(Grupo $grupo): array
-    {
-        $partidos = Partido::query()
-            ->whereHas('jornada', fn ($jornada) => $jornada->where('grupo_id', $grupo->id)->whereNull('fase_id'))
-            ->with('cedula:id,partido_id,estado,validada_en')
-            ->get(['id', 'jornada_id', 'equipo_local_id', 'equipo_visitante_id', 'estado']);
-
-        if ($partidos->isEmpty()) {
-            return ['El grupo no tiene partidos de la fase regular.'];
-        }
-
-        $problemas = [];
-        $pendientes = $partidos->filter(fn (Partido $partido): bool => $partido->estado !== Partido::ESTADO_CANCELADO && ! ($partido->cedula?->esOficial() ?? false));
-        if ($pendientes->isNotEmpty()) {
-            $problemas[] = "La fase regular no ha terminado: faltan {$pendientes->count()} partido(s) con resultado oficial.";
-        }
-
-        $cubiertos = [];
-        foreach ($partidos as $partido) {
-            if ($partido->estado === Partido::ESTADO_CANCELADO || ($partido->cedula?->esOficial() ?? false)) {
-                $par = [$partido->equipo_local_id, $partido->equipo_visitante_id];
-                sort($par);
-                $cubiertos[implode('-', $par)] = true;
-            }
-        }
-
-        $equipos = Equipo::query()->where('grupo_id', $grupo->id)->orderBy('id')->pluck('id')->all();
-        $faltan = 0;
-        foreach ($equipos as $indice => $equipo) {
-            foreach (array_slice($equipos, $indice + 1) as $rival) {
-                $faltan += isset($cubiertos[$equipo.'-'.$rival]) ? 0 : 1;
-            }
-        }
-
-        if ($faltan > 0) {
-            $problemas[] = "El rol de «Todos contra todos» no está completo: faltan {$faltan} enfrentamiento(s) entre equipos del grupo.";
-        }
-
-        return $problemas;
     }
 
     /**

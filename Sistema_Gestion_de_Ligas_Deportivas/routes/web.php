@@ -31,6 +31,7 @@ use App\Http\Controllers\PersonaController;
 use App\Http\Controllers\MiClubController;
 use App\Http\Controllers\PanelController;
 use App\Http\Controllers\PortalController;
+use App\Http\Controllers\PropuestaAscensoDescensoController;
 use App\Http\Controllers\PreferenciaEquipoController;
 use App\Http\Controllers\RecuperacionContrasenaController;
 use App\Http\Controllers\RegistroCorreoController;
@@ -181,6 +182,13 @@ Route::middleware(['auth'])->group(function () {
         Route::post('/grupos/{grupo}/liguilla', [LiguillaController::class, 'store'])
             ->whereNumber('grupo')
             ->name('grupos.liguilla.store');
+        // Propuestas de ascenso y descenso, versionadas con sus reglas (HU-057, RF-11.3)
+        Route::get('/grupos/{grupo}/ascenso-descenso', [PropuestaAscensoDescensoController::class, 'show'])
+            ->whereNumber('grupo')
+            ->name('grupos.ascenso-descenso');
+        Route::post('/grupos/{grupo}/ascenso-descenso', [PropuestaAscensoDescensoController::class, 'store'])
+            ->whereNumber('grupo')
+            ->name('grupos.ascenso-descenso.store');
         // Rondas de la liguilla: avances, eliminaciones, campeón y subcampeón (HU-056, RF-11.2)
         Route::post('/grupos/{grupo}/liguilla/rondas', [LiguillaController::class, 'crearRonda'])
             ->whereNumber('grupo')
