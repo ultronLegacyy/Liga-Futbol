@@ -9,7 +9,7 @@ Un manual corto por cada rol del sistema, para que cada integrante de la Liga us
 | 02 | [Presidente](02-presidente.md) | Temporadas, reglas, acuerdos y segunda instancia |
 | 03 | [Secretario](03-secretario.md) | Asambleas, comunicados, padrón y difusión |
 | 04 | [Tesorero](04-tesorero.md) | Cuotas, pagos, adeudos y reportes |
-| 05 | [Comisión de la Rama Infantil](05-comision-rama-infantil.md) | Consulta y revisión de edades |
+| 05 | [Comisión de la Rama Infantil](05-comision-rama-infantil.md) | Consulta de la rama infantil y avisos de edad |
 | 06 | [Programador de Partidos](06-programador-de-partidos.md) | Rol de juegos, canchas, horarios y publicación |
 | 07 | [Capturista](07-capturista.md) | Cédulas en papel |
 | 08 | [Árbitro en Campo](08-arbitro-en-campo.md) | Cédula desde el celular (con el [instructivo](../arbitros/instructivo-cedula.md)) |

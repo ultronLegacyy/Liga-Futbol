@@ -6,7 +6,7 @@ Antes, lee **00 · Primeros pasos**.
 
 ## Tu menú
 - **Gobierno:** Asambleas y Exportar para difusión.
-- **Operación deportiva:** Temporadas y Canchas.
+- **Operación deportiva:** Temporadas, Canchas e Historial de equipos.
 - **Disciplina:** Inconformidades y recursos.
 - **Finanzas:** Reporte financiero y Documentos oficiales.
 

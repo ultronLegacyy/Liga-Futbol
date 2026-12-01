@@ -7,6 +7,8 @@ Antes, lee **00 · Primeros pasos**. Tu cuenta usa **segundo factor**.
 ## Tu menú
 **Disciplina:** Expedientes disciplinarios, Boletín de castigados e Inconformidades y recursos.
 
+Para consultar, en **Operación deportiva:** Temporadas, Canchas e Historial de equipos.
+
 ## 1. Expedientes
 Cuando una cédula trae una **tarjeta roja** o una incidencia grave, el sistema abre el **expediente** solo.
 1. **Disciplina → Expedientes disciplinarios.** Usa **Filtrar** por estado o equipo.

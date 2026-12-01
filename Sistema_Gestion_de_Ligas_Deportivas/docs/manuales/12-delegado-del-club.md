@@ -5,7 +5,7 @@ Representas a tu club ante la Liga: registras jugadores, das de alta equipos, ha
 Antes, lee **00 · Primeros pasos**.
 
 ## Tu menú
-**Mi club**, y en **Operación deportiva:** Temporadas, Canchas, Jugadores y Registrar jugadores. En **Disciplina:** Boletín de castigados e Inconformidades y recursos.
+**Mi club**, y en **Operación deportiva:** Temporadas, Canchas, Jugadores, Registrar jugadores e Historial de equipos. En **Disciplina:** Boletín de castigados e Inconformidades y recursos.
 
 Si tu cuenta no tiene club, no verás «Registrar jugadores»: pide a la Secretaría que la liguen a tu club.
 

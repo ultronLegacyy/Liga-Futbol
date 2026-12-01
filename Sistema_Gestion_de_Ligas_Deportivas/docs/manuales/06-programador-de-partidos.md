@@ -5,7 +5,7 @@ Armas la programación de cada jornada: partidos, canchas, horarios y árbitros.
 Antes, lee **00 · Primeros pasos**. Tu cuenta usa **segundo factor**.
 
 ## Tu menú
-**Operación deportiva:** Temporadas, Canchas y Árbitros.
+**Operación deportiva:** Temporadas, Canchas, Historial de equipos y Árbitros.
 
 ## 1. Llegar a la programación de un grupo
 **Operación deportiva → Temporadas →** abre la temporada **→ Categorías y grupos →** en el grupo, toca **Jornadas y partidos**.

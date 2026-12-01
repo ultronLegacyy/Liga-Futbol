@@ -15,7 +15,8 @@ Llegas a **Mi club**. Si dice que tu cuenta no tiene club, pide a la Secretaría
 
 ## Otras consultas
 - **Operación deportiva → Temporadas:** categorías, grupos, tablas de posiciones y estadísticas.
-- **Jugadores:** la ficha de cada jugador.
+- **Jugadores:** la ficha de cada jugador de tu club.
+- **Historial de equipos:** cambios de nombre y de dueño de los equipos de tu club.
 
 ## Lo que hace tu Delegado
 El **Delegado del Club** registra jugadores, transfiere y presenta inconformidades. Si necesitas algo de eso, pídeselo o revisa el manual **12 · Delegado del Club**.

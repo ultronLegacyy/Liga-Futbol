@@ -6,7 +6,7 @@ Antes, lee **00 · Primeros pasos**. Tu cuenta usa **segundo factor**.
 
 ## Tu menú
 - **Gobierno:** Asambleas, Comunicados y Exportar para difusión.
-- **Operación deportiva:** Temporadas, Canchas, Jugadores y Personas.
+- **Operación deportiva:** Temporadas, Canchas, Jugadores, Personas e Historial de equipos.
 
 ## 1. Convocar una asamblea y registrar lo que pasó
 1. **Gobierno → Asambleas** y toca **Convocar asamblea**. Elige tipo, fecha, hora, lugar y orden del día y toca **Convocar**. Los delegados reciben el aviso por correo.
