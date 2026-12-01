@@ -145,6 +145,9 @@ class RoleAndPermissionSeeder extends Seeder
             // Modulo Comunicados (HU-066): Secretario y Administrador General
             'comunicados.enviar',
 
+            // Difusión (HU-068, RF-16.1): exportar programación, tablas y boletín en PDF e imagen para la prensa
+            'difusion.exportar',
+
             // Modulo Arbitraje y Padron de Colegios
             'arbitros.ver',
             'arbitros.crear',
@@ -224,6 +227,8 @@ class RoleAndPermissionSeeder extends Seeder
             // RF-10.5 / HU-049: segunda instancia institucional (Presidente como rol más cercano de sección 2.3; configurable vía HU-083)
             'disciplina.ver',
             'disciplina.recursos.resolver',
+            // HU-068: el Presidente también exporta para difusión (Consejo Directivo); decisión del PO, 30/11/2026
+            'difusion.exportar',
         ];
         $this->sincronizar($rolesCreados['Presidente'], $permisosPresidente);
 
@@ -254,6 +259,8 @@ class RoleAndPermissionSeeder extends Seeder
             'asambleas.acuerdos.registrar',
             // Comunicados por correo a grupos de usuarios (HU-066, decisión 6 de Daniel)
             'comunicados.enviar',
+            // Exporta programación, tablas y boletín para la prensa y los portales locales (HU-068)
+            'difusion.exportar',
         ];
         $this->sincronizar($rolesCreados['Secretario'], $permisosSecretario);
 

@@ -10,6 +10,7 @@ use App\Http\Controllers\CedulaController;
 use App\Http\Controllers\AudienciaDisciplinariaController;
 use App\Http\Controllers\BoletinCastigadosController;
 use App\Http\Controllers\CedulaFisicaController;
+use App\Http\Controllers\DifusionController;
 use App\Http\Controllers\DocumentoOficialController;
 use App\Http\Controllers\CierreCedulaController;
 use App\Http\Controllers\CategoriaController;
@@ -421,6 +422,15 @@ Route::middleware(['auth'])->group(function () {
             ->name('reportes.financiero.csv');
         Route::get('/reportes/financiero/pdf', [ReporteFinancieroController::class, 'pdf'])
             ->name('reportes.financiero.pdf');
+
+        // Exportar programación, tablas y boletín para la prensa en PDF e imagen (HU-068, RF-16.1)
+        Route::middleware('permission:difusion.exportar')->group(function () {
+            Route::get('/difusion', [DifusionController::class, 'index'])->name('difusion.index');
+            Route::get('/difusion/{tipo}/{formato}', [DifusionController::class, 'descargar'])
+                ->whereIn('tipo', ['programacion', 'tabla', 'boletin'])
+                ->whereIn('formato', ['pdf', 'imagen'])
+                ->name('difusion.exportar');
+        });
 
         // Documentos oficiales en PDF (HU-069, RF-16.2, IH-03)
         Route::get('/documentos', [DocumentoOficialController::class, 'index'])
