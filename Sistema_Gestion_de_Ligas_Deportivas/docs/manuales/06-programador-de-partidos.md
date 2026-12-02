@@ -5,7 +5,8 @@ Armas la programación de cada jornada: partidos, canchas, horarios y árbitros.
 Antes, lee **00 · Primeros pasos**. Tu cuenta usa **segundo factor**.
 
 ## Tu menú
-**Operación deportiva:** Temporadas, Canchas, Historial de equipos y Árbitros.
+- **Gobierno:** Exportar para difusión.
+- **Operación deportiva:** Temporadas, Canchas, Historial de equipos y Árbitros.
 
 ## 1. Llegar a la programación de un grupo
 **Operación deportiva → Temporadas →** abre la temporada **→ Categorías y grupos →** en el grupo, toca **Jornadas y partidos**.
@@ -42,3 +43,6 @@ Una jornada **no publicada** no la ve nadie fuera del panel.
 ## 8. Canchas y bloqueos
 - **Canchas → Nueva cancha** para registrar una sede, con su dirección y cuántos partidos caben por día.
 - **Disponibilidad y bloqueos:** marca los días en que una cancha no se puede usar (eventos, mantenimiento) y toca **Guardar Bloqueo**. Si ya hay partidos ese día, el sistema te avisa.
+
+## 9. Exportar para difusión
+**Gobierno → Exportar para difusión.** Elige la semana o el grupo y descarga la programación, la tabla o el boletín en **PDF carta** o en **imagen** para redes. Detalle en el manual del **Secretario**.

@@ -7,13 +7,12 @@ use App\Models\CedulaArbitral;
 use App\Models\ComunicadoAsamblea;
 use App\Models\Grupo;
 use App\Models\Jornada;
-use App\Models\Jugador;
 use App\Models\Sancion;
+use App\Services\BoletinPublicoService;
 use App\Services\PortalResultadosService;
 use App\Services\ProgramacionPublicaService;
 use App\Services\VigenciaSancionService;
 use Carbon\CarbonImmutable;
-use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\View\View;
@@ -25,6 +24,7 @@ class PortalController extends Controller
         private readonly ProgramacionPublicaService $programacion,
         private readonly VigenciaSancionService $vigencia,
         private readonly PortalResultadosService $resultados,
+        private readonly BoletinPublicoService $boletinPublico,
     ) {
     }
 
@@ -114,7 +114,7 @@ class PortalController extends Controller
     {
         $boletin = $this->vigencia->obtenerBoletinCastigados();
 
-        $equipos = $this->equiposDeSancionados($boletin);
+        $equipos = $this->boletinPublico->equipos($boletin);
         $porEquipo = $boletin
             ->groupBy(fn (Sancion $sancion): string => $equipos[$sancion->id]['nombre'] ?? 'Sin equipo')
             ->sortKeys();
@@ -190,7 +190,7 @@ class PortalController extends Controller
         $castigados = collect();
         if ($texto !== '' || $categoriaId !== null) {
             $boletin = $this->vigencia->obtenerBoletinCastigados();
-            $equipos = $this->equiposDeSancionados($boletin);
+            $equipos = $this->boletinPublico->equipos($boletin);
             $castigados = $boletin
                 ->filter(fn (Sancion $sancion): bool => isset($equipos[$sancion->id])
                     && ($texto === '' || mb_stripos($equipos[$sancion->id]['nombre'], $texto) !== false)
@@ -228,36 +228,4 @@ class PortalController extends Controller
         ]);
     }
 
-    /**
-     * Equipo de cada sancionado, con su categoría: el de la sanción o, si no lo tiene, el de la inscripción vigente
-     * de la persona. Se descartan las bajas, como en el boletín del Delegado (VigenciaSancionService), y se ordena
-     * por id para quedarse con la inscripción más reciente sin depender del orden de la base. Una sola consulta.
-     *
-     * @param  Collection<int, Sancion>  $boletin
-     * @return array<int, array{nombre: string, categoria_id: int|null}>
-     */
-    private function equiposDeSancionados(Collection $boletin): array
-    {
-        $boletin->loadMissing('equipo:id,nombre,grupo_id', 'equipo.grupo:id,categoria_id');
-
-        $equiposPorPersona = Jugador::query()
-            ->whereIn('persona_id', $boletin->pluck('persona_id')->filter()->unique())
-            ->where('estado_elegibilidad', '!=', 'Baja')
-            ->orderBy('id')
-            ->with('equipo:id,nombre,grupo_id', 'equipo.grupo:id,categoria_id')
-            ->get(['id', 'persona_id', 'equipo_id'])
-            ->mapWithKeys(fn (Jugador $jugador): array => [$jugador->persona_id => $jugador->equipo]);
-
-        $equipos = [];
-        foreach ($boletin as $sancion) {
-            $equipo = $sancion->equipo ?? ($sancion->persona_id !== null ? $equiposPorPersona->get($sancion->persona_id) : null);
-
-            if ($equipo !== null) {
-                $categoria = $equipo->grupo?->categoria_id;
-                $equipos[$sancion->id] = ['nombre' => $equipo->nombre, 'categoria_id' => $categoria !== null ? (int) $categoria : null];
-            }
-        }
-
-        return $equipos;
-    }
 }

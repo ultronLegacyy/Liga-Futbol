@@ -61,6 +61,7 @@ class PermisosRolService
         'auditoria' => 'Bitácora de auditoría',
         'correos' => 'Registro de correos',
         'comunicados' => 'Comunicados',
+        'difusion' => 'Difusión',
         'arbitros' => 'Árbitros',
         'partidos' => 'Partidos',
         'cedulas' => 'Cédulas',
