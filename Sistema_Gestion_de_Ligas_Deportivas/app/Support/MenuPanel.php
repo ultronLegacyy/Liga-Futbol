@@ -74,6 +74,7 @@ class MenuPanel
                 [$admin, 'Roles y permisos', 'admin.roles.index', 'admin.roles.*', 'llave', 'Qué puede hacer cada rol.'],
                 [$usuario->can('viewAny', Asamblea::class), 'Asambleas', 'asambleas.index', 'asambleas.*', 'asamblea', 'Convocatorias, asistencia y acuerdos.'],
                 [$usuario->can('comunicados.enviar'), 'Comunicados', 'comunicados.create', 'comunicados.*', 'megafono', 'Avisos por correo a grupos.'],
+                [$usuario->can('difusion.exportar'), 'Exportar para difusión', 'difusion.index', 'difusion.*', 'papel', 'Programación, tablas y boletín en PDF e imagen.'],
                 [$usuario->can('correos.ver'), 'Registro de correos', 'correos.index', 'correos.*', 'correo', 'Cada correo enviado por el sistema.'],
             ],
             'Operación deportiva' => [
