@@ -730,6 +730,7 @@ class GeneradorEnfrentamientosService
                         'fecha_inicio' => $itemJornada['fecha_inicio'],
                         'fecha_fin' => $itemJornada['fecha_fin'],
                         'equipo_descanso_id' => $itemJornada['equipo_descanso_id'] ? (int) $itemJornada['equipo_descanso_id'] : null,
+                        'generada_automaticamente' => true,
                     ]);
                     $totalJornadas++;
 
@@ -743,6 +744,8 @@ class GeneradorEnfrentamientosService
                             'cancha_id' => null,
                             'arbitro_id' => null,
                             'estado' => Partido::ESTADO_BORRADOR,
+                            'generado_automaticamente' => true,
+                            'programado_automaticamente' => false,
                         ]);
                         $totalPartidos++;
                     }
@@ -868,6 +871,10 @@ class GeneradorEnfrentamientosService
                     $jornadaBloqueada->update(['equipo_descanso_id' => $enfrentamientos['equipo_descanso_id']]);
                 }
 
+                if (! $jornadaBloqueada->generada_automaticamente) {
+                    $jornadaBloqueada->update(['generada_automaticamente' => true]);
+                }
+
                 foreach ($enfrentamientos['partidos'] as $par) {
                     Partido::create([
                         'jornada_id' => $jornadaBloqueada->id,
@@ -878,6 +885,8 @@ class GeneradorEnfrentamientosService
                         'cancha_id' => null,
                         'arbitro_id' => null,
                         'estado' => Partido::ESTADO_BORRADOR,
+                        'generado_automaticamente' => true,
+                        'programado_automaticamente' => false,
                     ]);
                 }
 

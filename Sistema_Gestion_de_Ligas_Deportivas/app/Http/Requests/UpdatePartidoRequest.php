@@ -100,7 +100,8 @@ class UpdatePartidoRequest extends FormRequest
             'fecha_partido.after_or_equal' => 'La fecha del partido no puede ser anterior al inicio de la jornada.',
             'fecha_partido.before_or_equal' => 'La fecha del partido no puede ser posterior al fin de la jornada.',
             'hora_partido.date_format' => 'La hora del partido debe tener el formato HH:MM.',
-            'motivo.min' => 'El motivo de reprogramación debe contener al menos 10 caracteres explicativos.',
+            'motivo.string' => 'El motivo debe ser una cadena de texto válida.',
+            'motivo.min' => 'El motivo debe contener al menos 10 caracteres explicativos.',
             'motivo.max' => 'El motivo no puede exceder los 1000 caracteres.',
         ];
     }

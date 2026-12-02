@@ -173,6 +173,8 @@ Route::middleware(['auth'])->group(function () {
             ->name('jornadas.aprobar');
         Route::post('/jornadas/{jornada}/publicar', [JornadaController::class, 'publicar'])
             ->name('jornadas.publicar');
+        Route::post('/jornadas/{jornada}/ajustar-borrador', [JornadaController::class, 'ajustarBorrador'])
+            ->name('jornadas.ajustar-borrador');
         Route::get('/jornadas/{jornada}/conflictos', [JornadaController::class, 'conflictos'])
             ->name('jornadas.conflictos');
 

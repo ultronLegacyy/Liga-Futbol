@@ -186,6 +186,15 @@ class PartidoController extends Controller
             'visitante',
             'jornada.grupo.categoria.temporada',
             'reprogramaciones' => fn ($q) => $q->with(['usuario', 'canchaAnterior', 'canchaNueva'])->latest(),
+            'ajustesProgramacion' => fn ($q) => $q->with([
+                'usuario',
+                'equipoLocalAnterior',
+                'equipoVisitanteAnterior',
+                'equipoLocalNuevo',
+                'equipoVisitanteNuevo',
+                'canchaAnterior',
+                'canchaNueva',
+            ])->latest(),
         ]);
 
         return view('partidos.historial', compact('partido'));

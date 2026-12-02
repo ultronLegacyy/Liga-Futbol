@@ -14,8 +14,8 @@ class JornadaPolicy
     public function before(User $usuario, string $habilidad): ?bool
     {
         if ($usuario->hasRole('Administrador General')) {
-            // El Administrador General no puede omitir el orden de las etapas del flujo formal
-            if (in_array($habilidad, ['enviarRevision', 'aprobar', 'publicar'], true)) {
+            // El Administrador General no puede omitir el orden de las etapas del flujo formal ni ajustar jornadas no borrador
+            if (in_array($habilidad, ['enviarRevision', 'aprobar', 'publicar', 'ajustarBorrador'], true)) {
                 return null;
             }
 
@@ -143,5 +143,23 @@ class JornadaPolicy
         return ($usuario->can('partidos.programar') || $usuario->hasRole('Administrador General'))
             ? Response::allow()
             : Response::deny('No cuenta con privilegios para publicar la programación semanal.');
+    }
+
+    /**
+     * Ajustar manualmente enfrentamientos, canchas u horarios en borradores de programación (HU-034 / RF-07.4).
+     */
+    public function ajustarBorrador(User $usuario, Jornada $jornada): Response
+    {
+        if ($jornada->grupo->temporada?->estado === 'cerrada') {
+            return Response::deny('Una temporada cerrada no admite cambios en sus jornadas.');
+        }
+
+        if (! $jornada->esBorrador()) {
+            return Response::deny("Solo se pueden realizar ajustes manuales sobre jornadas en estado borrador (estado actual: {$jornada->estado}).");
+        }
+
+        return ($usuario->hasRole('Administrador General') || $usuario->can('partidos.programar'))
+            ? Response::allow()
+            : Response::deny('No cuenta con privilegios para ajustar manualmente la programación.');
     }
 }

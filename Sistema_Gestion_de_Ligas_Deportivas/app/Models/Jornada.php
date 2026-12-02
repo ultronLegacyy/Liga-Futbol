@@ -50,6 +50,7 @@ class Jornada extends Model
         'fecha_fin',
         'equipo_descanso_id',
         'estado',
+        'generada_automaticamente',
         'aprobado_por_id',
         'fecha_aprobacion',
         'fecha_publicacion',
@@ -62,11 +63,17 @@ class Jornada extends Model
     {
         return [
             'numero_jornada' => 'integer',
+            'generada_automaticamente' => 'boolean',
             'fecha_inicio' => 'date:Y-m-d',
             'fecha_fin' => 'date:Y-m-d',
             'fecha_aprobacion' => 'datetime',
             'fecha_publicacion' => 'datetime',
         ];
+    }
+
+    public function esGeneradaAutomaticamente(): bool
+    {
+        return (bool) $this->generada_automaticamente;
     }
 
     public function esBorrador(): bool
@@ -99,6 +106,12 @@ class Jornada extends Model
     public function partidos(): HasMany
     {
         return $this->hasMany(Partido::class);
+    }
+
+    /** @return HasMany<AjusteProgramacion, $this> */
+    public function ajustesProgramacion(): HasMany
+    {
+        return $this->hasMany(AjusteProgramacion::class, 'jornada_id')->latest();
     }
 
     /** @return BelongsTo<Equipo, $this> */
