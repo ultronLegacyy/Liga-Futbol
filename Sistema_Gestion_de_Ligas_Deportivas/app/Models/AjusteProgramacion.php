@@ -3,18 +3,37 @@
 namespace App\Models;
 
 use App\Models\Concerns\Auditable;
-use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use LogicException;
 
 /**
  * Registro inmutable de ajustes manuales sobre borradores generados automáticamente (HU-034 / RF-07.4).
+ *
+ * @property int $id
+ * @property int $grupo_id
+ * @property int|null $jornada_id
+ * @property int|null $partido_id
+ * @property int $usuario_id
+ * @property string $tipo_ajuste
+ * @property int|null $equipo_local_anterior_id
+ * @property int|null $equipo_visitante_anterior_id
+ * @property int|null $equipo_local_nuevo_id
+ * @property int|null $equipo_visitante_nuevo_id
+ * @property int|null $cancha_anterior_id
+ * @property int|null $cancha_nueva_id
+ * @property Carbon|null $fecha_anterior
+ * @property Carbon|null $fecha_nueva
+ * @property string|null $hora_anterior
+ * @property string|null $hora_nueva
+ * @property string $motivo
+ * @property Carbon|null $created_at
+ * @property Carbon|null $updated_at
  */
 class AjusteProgramacion extends Model
 {
     use Auditable;
-    use HasFactory;
 
     public const TIPO_CANCHA = 'cancha';
 
@@ -52,11 +71,14 @@ class AjusteProgramacion extends Model
         'motivo',
     ];
 
+    /**
+     * @return array<string, string>
+     */
     protected function casts(): array
     {
         return [
-            'fecha_anterior' => 'date',
-            'fecha_nueva' => 'date',
+            'fecha_anterior' => 'date:Y-m-d',
+            'fecha_nueva' => 'date:Y-m-d',
         ];
     }
 
@@ -71,54 +93,84 @@ class AjusteProgramacion extends Model
         });
     }
 
+    /** @return BelongsTo<Grupo, $this> */
     public function grupo(): BelongsTo
     {
         return $this->belongsTo(Grupo::class, 'grupo_id');
     }
 
+    /** @return BelongsTo<Jornada, $this> */
     public function jornada(): BelongsTo
     {
         return $this->belongsTo(Jornada::class, 'jornada_id');
     }
 
+    /** @return BelongsTo<Partido, $this> */
     public function partido(): BelongsTo
     {
         return $this->belongsTo(Partido::class, 'partido_id');
     }
 
+    /** @return BelongsTo<User, $this> */
     public function usuario(): BelongsTo
     {
         return $this->belongsTo(User::class, 'usuario_id');
     }
 
+    /** @return BelongsTo<Equipo, $this> */
     public function equipoLocalAnterior(): BelongsTo
     {
         return $this->belongsTo(Equipo::class, 'equipo_local_anterior_id');
     }
 
+    /** @return BelongsTo<Equipo, $this> */
     public function equipoVisitanteAnterior(): BelongsTo
     {
         return $this->belongsTo(Equipo::class, 'equipo_visitante_anterior_id');
     }
 
+    /** @return BelongsTo<Equipo, $this> */
     public function equipoLocalNuevo(): BelongsTo
     {
         return $this->belongsTo(Equipo::class, 'equipo_local_nuevo_id');
     }
 
+    /** @return BelongsTo<Equipo, $this> */
     public function equipoVisitanteNuevo(): BelongsTo
     {
         return $this->belongsTo(Equipo::class, 'equipo_visitante_nuevo_id');
     }
 
+    /** @return BelongsTo<Cancha, $this> */
     public function canchaAnterior(): BelongsTo
     {
         return $this->belongsTo(Cancha::class, 'cancha_anterior_id');
     }
 
+    /** @return BelongsTo<Cancha, $this> */
     public function canchaNueva(): BelongsTo
     {
         return $this->belongsTo(Cancha::class, 'cancha_nueva_id');
+    }
+
+    public function cambioEnfrentamiento(): bool
+    {
+        return $this->equipo_local_anterior_id !== $this->equipo_local_nuevo_id
+            || $this->equipo_visitante_anterior_id !== $this->equipo_visitante_nuevo_id;
+    }
+
+    public function cambioCancha(): bool
+    {
+        return $this->cancha_anterior_id !== $this->cancha_nueva_id;
+    }
+
+    public function cambioHorario(): bool
+    {
+        $fechaAnterior = $this->fecha_anterior?->toDateString();
+        $fechaNueva = $this->fecha_nueva?->toDateString();
+
+        return $fechaAnterior !== $fechaNueva
+            || $this->normalizarHora($this->hora_anterior) !== $this->normalizarHora($this->hora_nueva);
     }
 
     public function etiquetaTipo(): string
@@ -130,5 +182,14 @@ class AjusteProgramacion extends Model
             self::TIPO_MULTIPLE => 'Múltiple',
             default => ucfirst((string) $this->tipo_ajuste),
         };
+    }
+
+    private function normalizarHora(?string $hora): ?string
+    {
+        if ($hora === null || $hora === '') {
+            return null;
+        }
+
+        return Carbon::parse($hora)->format('H:i:s');
     }
 }

@@ -342,7 +342,8 @@ class AjusteManualProgramacionTest extends TestCase
             ->get(route('partidos.edit', $partido))
             ->assertOk()
             ->assertSee('Borrador generado automáticamente (HU-034 / RF-07.4)')
-            ->assertSee('Motivo del ajuste manual');
+            ->assertSee('Motivo del ajuste manual')
+            ->assertSee('Sin árbitro asignado');
 
         $this->actingAs($this->programador)
             ->put(route('partidos.update', $partido), [
@@ -355,6 +356,11 @@ class AjusteManualProgramacionTest extends TestCase
             ])
             ->assertRedirect(route('jornadas.show', $jornada));
 
+        $ajuste = AjusteProgramacion::query()->where('partido_id', $partido->id)->firstOrFail();
+        $this->assertTrue($ajuste->cambioCancha());
+        $this->assertFalse($ajuste->cambioHorario());
+        $this->assertFalse($ajuste->cambioEnfrentamiento());
+
         $this->actingAs($this->programador)
             ->get(route('jornadas.show', $jornada))
             ->assertOk()
@@ -362,12 +368,15 @@ class AjusteManualProgramacionTest extends TestCase
             ->assertSee('Ajuste manual del borrador entre partidos (HU-034 / RF-07.4)')
             ->assertSee('Historial de ajustes manuales del borrador (HU-034)')
             ->assertSee($this->programador->name)
-            ->assertSee($motivo);
+            ->assertSee($motivo)
+            ->assertDontSee('Horario:');
 
         $this->actingAs($this->programador)
             ->get(route('partidos.historial', $partido))
             ->assertOk()
             ->assertSee('Ajustes Manuales al Borrador (HU-034 / RF-07.4)')
+            ->assertSee('Sin cambio de equipos')
+            ->assertSee($canchaAlterna->nombre)
             ->assertSee($this->programador->name)
             ->assertSee($motivo);
     }

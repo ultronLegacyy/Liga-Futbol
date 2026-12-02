@@ -112,15 +112,15 @@
                 </select>
             </x-form.field>
 
-            <x-form.field name="arbitro_id" label="Árbitro Asignado" required :error="$errors->first('arbitro_id')">
+            <x-form.field name="arbitro_id" label="Árbitro Asignado (Opcional en borrador)" :required="! $partido->esBorrador()" :error="$errors->first('arbitro_id')">
                 <select
                     id="arbitro_id"
                     name="arbitro_id"
-                    required
+                    @if (! $partido->esBorrador()) required @endif
                     class="{{ $campo }} {{ $errors->has('arbitro_id') ? 'border-red-500' : 'border-gray-600' }}"
                     @if ($errors->has('arbitro_id')) aria-invalid="true" aria-describedby="arbitro_id-error" @endif
                 >
-                    <option value="">Selecciona un árbitro</option>
+                    <option value="">Sin árbitro asignado</option>
                     @foreach ($arbitros as $arbitro)
                         <option value="{{ $arbitro->id }}" @selected(old('arbitro_id', $partido->arbitro_id) == $arbitro->id)>
                             {{ $arbitro->persona->nombre_completo ?? 'Árbitro #'.$arbitro->id }}

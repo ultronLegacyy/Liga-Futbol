@@ -538,7 +538,7 @@
                                     <x-badge variant="info">{{ $ajuste->etiquetaTipo() }}</x-badge>
                                 </td>
                                 <td class="px-4 py-3 text-xs text-gray-300 space-y-1">
-                                    @if ($ajuste->equipo_local_anterior_id !== $ajuste->equipo_local_nuevo_id || $ajuste->equipo_visitante_anterior_id !== $ajuste->equipo_visitante_nuevo_id)
+                                    @if ($ajuste->cambioEnfrentamiento())
                                         <div>
                                             <span class="text-gray-400 line-through">{{ $ajuste->equipoLocalAnterior->nombre ?? 'Local' }} vs {{ $ajuste->equipoVisitanteAnterior->nombre ?? 'Visitante' }}</span>
                                             <span class="mx-1">&rarr;</span>
@@ -548,17 +548,17 @@
                                         <div class="text-gray-400">{{ $ajuste->equipoLocalNuevo->nombre ?? 'Local' }} vs {{ $ajuste->equipoVisitanteNuevo->nombre ?? 'Visitante' }}</div>
                                     @endif
 
-                                    @if ($ajuste->cancha_anterior_id !== $ajuste->cancha_nueva_id)
+                                    @if ($ajuste->cambioCancha())
                                         <div>
                                             Cancha: <span class="text-gray-400 line-through">{{ $ajuste->canchaAnterior->nombre ?? 'Sin cancha' }}</span>
                                             &rarr; <span class="text-green-400 font-medium">{{ $ajuste->canchaNueva->nombre ?? 'Sin cancha' }}</span>
                                         </div>
                                     @endif
 
-                                    @if ($ajuste->fecha_anterior !== $ajuste->fecha_nueva || $ajuste->hora_anterior !== $ajuste->hora_nueva)
+                                    @if ($ajuste->cambioHorario())
                                         <div>
-                                            Horario: <span class="text-gray-400 line-through">{{ $ajuste->fecha_anterior ? \Carbon\Carbon::parse($ajuste->fecha_anterior)->format('d/m/Y') : '-' }} {{ $ajuste->hora_anterior ? \Carbon\Carbon::parse($ajuste->hora_anterior)->format('H:i') : '' }}</span>
-                                            &rarr; <span class="text-green-400 font-medium">{{ $ajuste->fecha_nueva ? \Carbon\Carbon::parse($ajuste->fecha_nueva)->format('d/m/Y') : '-' }} {{ $ajuste->hora_nueva ? \Carbon\Carbon::parse($ajuste->hora_nueva)->format('H:i') : '' }}</span>
+                                            Horario: <span class="text-gray-400 line-through">{{ $ajuste->fecha_anterior ? $ajuste->fecha_anterior->format('d/m/Y') : '-' }} {{ $ajuste->hora_anterior ? \Carbon\Carbon::parse($ajuste->hora_anterior)->format('H:i') : '' }}</span>
+                                            &rarr; <span class="text-green-400 font-medium">{{ $ajuste->fecha_nueva ? $ajuste->fecha_nueva->format('d/m/Y') : '-' }} {{ $ajuste->hora_nueva ? \Carbon\Carbon::parse($ajuste->hora_nueva)->format('H:i') : '' }}</span>
                                         </div>
                                     @endif
                                 </td>
