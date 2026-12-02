@@ -7,7 +7,7 @@ Este manual explica lo que es igual para todas las cuentas: entrar, recuperar la
 2. Escribe el **correo** y la **contraseña** que te dio la Liga. Con **Mostrar** puedes ver lo que escribiste.
 3. Toca **Iniciar sesión**.
 
-La primera vez el sistema te pide **Cambia tu contraseña**: escribe una nueva dos veces y toca **Guardar contraseña**. Usa al menos 8 caracteres y no la compartas.
+La primera vez el sistema te pide **Cambia tu contraseña**: escribe una nueva dos veces y toca **Guardar contraseña**. No la compartas con nadie.
 
 Si fallas la contraseña 5 veces seguidas, la cuenta se bloquea 15 minutos. Espera y vuelve a intentar.
 
@@ -30,7 +30,7 @@ Cualquier otra cuenta puede activarlo por gusto desde **Segundo factor**. Desde 
 
 ## 4. Cómo se acomoda el panel
 - **En computadora:** el menú está a la izquierda, agrupado por áreas: **Mi club**, **Gobierno**, **Operación deportiva**, **Disciplina** y **Finanzas**. Solo ves las opciones de tu rol.
-- **En celular:** abajo están tus 3 opciones más usadas y **Menú** para ver todas.
+- **En celular:** abajo están **Inicio**, las tres primeras opciones de tu menú y **Menú** para ver todas.
 - **Inicio** muestra tarjetas con lo que puedes hacer.
 - Arriba a la derecha está tu nombre y **Cerrar sesión**. Cierra sesión al terminar, sobre todo en computadoras compartidas.
 

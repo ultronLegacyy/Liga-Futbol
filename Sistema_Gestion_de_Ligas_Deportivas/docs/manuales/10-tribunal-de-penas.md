@@ -7,14 +7,14 @@ Antes, lee **00 · Primeros pasos**. Tu cuenta usa **segundo factor**.
 ## Tu menú
 **Disciplina:** Expedientes disciplinarios, Boletín de castigados e Inconformidades y recursos.
 
-Para consultar, en **Operación deportiva:** Temporadas, Canchas e Historial de equipos.
+Para consultar, en **Operación deportiva:** Temporadas, Canchas, Historial de equipos y Árbitros.
 
 ## 1. Expedientes
 Cuando una cédula trae una **tarjeta roja** o una incidencia grave, el sistema abre el **expediente** solo.
 1. **Disciplina → Expedientes disciplinarios.** Usa **Filtrar** por estado o equipo.
 2. Abre el expediente: ves los hechos, el partido y la cédula.
 3. Si hace falta, **Agregar Imputación** (a quién y por qué artículo) y **Registrar Audiencia Formal**.
-4. Si no hay falta, toca **Desestimar** y explica el motivo.
+4. Cada artículo imputado tiene **Desestimar**: quita esa imputación presunta (el sistema pide confirmarlo). No cierra el expediente.
 
 ## 2. Dictaminar y validar la sanción
 1. En el expediente, elige el artículo, el tipo de castigo (partidos o tiempo) y toca **Dictaminar Sanción y Resolver Expediente**.

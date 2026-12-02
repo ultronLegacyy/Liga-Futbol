@@ -7,7 +7,7 @@ Un manual corto por cada rol del sistema, para que cada integrante de la Liga us
 | 00 | [Primeros pasos](00-primeros-pasos.md) | Todas las cuentas: entrar, contraseña, segundo factor y menú |
 | 01 | [Administrador General](01-administrador-general.md) | Cuentas, roles y validación de resultados |
 | 02 | [Presidente](02-presidente.md) | Temporadas, reglas, acuerdos y segunda instancia |
-| 03 | [Secretario](03-secretario.md) | Asambleas, comunicados, padrón y difusión |
+| 03 | [Secretario](03-secretario.md) | Asambleas, comunicados, padrón y documentación de jugadores |
 | 04 | [Tesorero](04-tesorero.md) | Cuotas, pagos, adeudos y reportes |
 | 05 | [Comisión de la Rama Infantil](05-comision-rama-infantil.md) | Consulta de la rama infantil y avisos de edad |
 | 06 | [Programador de Partidos](06-programador-de-partidos.md) | Rol de juegos, canchas, horarios y publicación |

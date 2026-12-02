@@ -5,7 +5,7 @@ Supervisas las temporadas y sus reglas, autorizas los acuerdos que se vuelven re
 Antes, lee **00 · Primeros pasos**.
 
 ## Tu menú
-- **Gobierno:** Asambleas y Exportar para difusión.
+- **Gobierno:** Asambleas.
 - **Operación deportiva:** Temporadas, Canchas e Historial de equipos.
 - **Disciplina:** Inconformidades y recursos.
 - **Finanzas:** Reporte financiero y Documentos oficiales.
@@ -18,7 +18,7 @@ Antes, lee **00 · Primeros pasos**.
 ## 2. Autorizar un acuerdo como regla permanente
 1. **Gobierno → Asambleas** y abre la asamblea.
 2. En **Acuerdos**, el Secretario registra lo que se votó.
-3. Si un acuerdo debe aplicar siempre, toca **Autorizar como regla permanente**. Solo tú puedes hacerlo.
+3. En los acuerdos marcados como que **modifican el reglamento** aparece **Autorizar como regla permanente**. Tócalo si ese cambio debe aplicar siempre. Solo tú puedes hacerlo.
 
 También puedes **publicar en el portal** los comunicados de la asamblea, igual que el Secretario.
 
@@ -31,6 +31,3 @@ Cuando la Comisión rechaza la inconformidad de un club, el club puede apelar an
 ## 4. Finanzas y documentos
 - **Reporte financiero:** elige el periodo, el club o el concepto y toca **Generar reporte**. Se descarga en PDF o CSV.
 - **Documentos oficiales:** cédulas oficiales, estados de cuenta por club y constancias de jugador en PDF.
-
-## 5. Exportar para difusión
-**Gobierno → Exportar para difusión.** Elige la semana o el grupo y descarga la programación, la tabla o el boletín en **PDF carta** o en **imagen** para redes. Detalle en el manual del **Secretario**.

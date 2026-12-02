@@ -6,9 +6,11 @@ Antes, lee **00 · Primeros pasos**.
 
 ## 1. Vincular tu cuenta (una sola vez)
 Para ver tu equipo, tu cuenta debe estar unida a tu registro de jugador.
-1. Al entrar, toca **Vincular mi cuenta**.
-2. Escribe tu **CURP** y los datos que pide la pantalla y toca **Solicitar vinculación**.
-3. Cuando la Liga lo confirma, ya ves tu equipo en **Mi club**.
+1. Al entrar llegas a **Vincular mi cuenta**.
+2. Escribe tu **CURP** (la misma con la que te registró tu club) y envía.
+3. Si la CURP corresponde a un jugador registrado, la cuenta **queda vinculada en ese momento**. La Liga no tiene que confirmar nada.
+
+Por seguridad, la pantalla siempre muestra el mismo mensaje («Si los datos corresponden a un registro elegible, la cuenta quedará vinculada»), aunque la CURP no coincida. Si después de eso **Mi club** no muestra tu equipo, revisa tu CURP con el Delegado de tu club.
 
 ## 2. «Mi club»
 - **Tu equipo** y su categoría.

@@ -19,9 +19,6 @@ Para cambiar datos, abre al árbitro y toca **Guardar cambios**. Un árbitro **I
 2. Elige el partido y el árbitro y toca **Asignar árbitro**.
 3. El sistema no deja asignar a un árbitro con otro partido que se **empalme** (dentro de las 2 horas del partido).
 
-## 3. Revisar cédulas
-Desde **Temporadas →** grupo **→ Jornadas y partidos** puedes abrir cada partido y ver su cédula, las firmas y el reporte del árbitro.
-
 ## Dudas comunes
 - **Un árbitro no ve su partido en «Mis partidos»:** revisa que esté asignado a ese partido y que su cuenta esté ligada a la persona correcta.
 - **Si tu cuenta también es de Árbitro en Campo,** al entrar te lleva al padrón de árbitros; tus partidos están en **Mis partidos**.

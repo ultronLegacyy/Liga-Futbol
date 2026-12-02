@@ -27,9 +27,10 @@ Antes de asignar horarios, registra lo que piden los delegados (días, horas o c
 ## 5. Asignar árbitros
 **Operación deportiva → Árbitros →** asignaciones: elige el partido y el árbitro y toca **Asignar árbitro**. Un árbitro no puede tener dos partidos que se empalmen.
 
-## 6. Aprobar y publicar
-1. En la jornada, revisa todo y toca **Aprobar Programación**.
-2. Toca **Publicar Programación**. Desde ese momento aparece en el portal y en «Mi club».
+## 6. Revisión, aprobación y publicación
+1. En la jornada, revisa todo y toca **Enviar a Revisión**.
+2. El **Administrador General** la revisa y toca **Aprobar Programación**. Tú no puedes aprobarla.
+3. Ya aprobada, toca **Publicar Programación**. Desde ese momento aparece en el portal y en «Mi club».
 
 Una jornada **no publicada** no la ve nadie fuera del panel.
 
