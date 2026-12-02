@@ -19,7 +19,8 @@ use RuntimeException;
 /**
  * HU-068 (RF-16.1, RNF-11): exportar la programación, la tabla de posiciones y el boletín de castigados en PDF carta
  * y en imágenes de 1080 px para la prensa y los portales locales. La ruta exige el permiso difusion.exportar
- * (Secretario, Presidente y Administrador General). Los datos son los mismos del portal público.
+ * (Secretario, Presidente, Programador de Partidos y Administrador General). Los datos son los mismos del portal
+ * público.
  *
  * @phpstan-import-type Documento from DifusionService
  */
@@ -111,17 +112,25 @@ class DifusionController extends Controller
     /** @param  Collection<int, Grupo>  $grupos */
     private function grupo(Request $request, Collection $grupos): ?Grupo
     {
-        return $grupos->firstWhere('id', $request->integer('grupo')) ?? $grupos->first();
+        return $grupos->firstWhere('id', $this->idGrupo($request)) ?? $grupos->first();
     }
 
     /** @return array{0: Documento, 1: string} */
     private function tabla(Request $request): array
     {
         // Solo grupos con tabla de la temporada en curso, igual que /resultados-y-tablas
-        $grupo = $this->grupos()->firstWhere('id', $request->integer('grupo'));
+        $grupo = $this->grupos()->firstWhere('id', $this->idGrupo($request));
         abort_if($grupo === null, 404, 'Ese grupo no tiene tabla de posiciones en la temporada en curso.');
         $grupo->loadMissing('categoria:id,nombre');
 
         return [$this->difusion->tabla($grupo), ($grupo->categoria->nombre ?? '').' '.$grupo->nombre];
+    }
+
+    // ?grupo=3; un arreglo (?grupo[]=3) u otro valor no numérico no se convierte en «1», cuenta como ninguno
+    private function idGrupo(Request $request): int
+    {
+        $grupo = $request->query('grupo');
+
+        return is_string($grupo) && ctype_digit($grupo) ? (int) $grupo : 0;
     }
 }

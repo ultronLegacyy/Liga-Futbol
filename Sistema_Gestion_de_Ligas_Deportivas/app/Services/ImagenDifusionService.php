@@ -33,8 +33,16 @@ class ImagenDifusionService
 
     private const ALTO_FILA = 58;
 
-    // Filas de dos renglones (partido arriba; cancha y categoría abajo)
+    // Filas de dos renglones (hora y estado) y de tres (local, visitante, y cancha con categoría)
     private const ALTO_FILA_DOBLE = 80;
+
+    private const ALTO_FILA_TRIPLE = 108;
+
+    // Tamaño mínimo al que se reduce un texto para que quepa completo antes de recortarlo
+    private const TAMANO_MINIMO = 14;
+
+    /** @var list<string> Textos dibujados en la última imagen (para comprobar que nada se recorta) */
+    private array $textos = [];
 
     // Paleta «Azul eléctrico» del portal (HAB-S7)
     private const MARINO = [8, 42, 134];
@@ -50,6 +58,9 @@ class ImagenDifusionService
     private const FONDO = [243, 245, 251];
 
     private const LINEA = [221, 227, 240];
+
+    // Rojo oscuro para «Cancelado» o «Suspendido» (7:1 sobre blanco)
+    private const ALERTA = [176, 22, 30];
 
     public static function disponible(): bool
     {
@@ -116,6 +127,7 @@ class ImagenDifusionService
         $paginas = $this->paginas($documento);
         $bloques = $paginas[$numero - 1] ?? throw new RuntimeException('Esa imagen no existe.');
 
+        $this->textos = [];
         $imagen = imagecreatetruecolor(self::ANCHO, self::ALTO);
         if ($imagen === false) {
             throw new RuntimeException('No se pudo crear la imagen.');
@@ -215,11 +227,25 @@ class ImagenDifusionService
                 }
                 // La columna principal (equipo, partido o sancionado) va en negritas
                 $estilo = $xs[$i][3] ? 'negrita' : 'normal';
-                // Una celda con salto de línea lleva un segundo renglón más chico y gris
-                [$principal, $secundario] = array_pad(explode("\n", $valor, 2), 2, null);
-                $this->celda($imagen, $principal, $estilo, 22, $xs[$i], $y + ($secundario !== null ? 34 : 38), self::TINTA);
-                if ($secundario !== null) {
-                    $this->celda($imagen, $secundario, 'normal', 17, $xs[$i], $y + 63, self::GRIS);
+                // Renglones de la celda: con tres, los dos primeros son principales (local y visitante) y el tercero va
+                // chico y gris (cancha y categoría); con dos, el segundo es el secundario (estado bajo la hora)
+                $renglones = explode("\n", $valor);
+                $principales = count($renglones) >= 3 ? 2 : 1;
+                foreach ($renglones as $r => $renglon) {
+                    if ($renglon === '') {
+                        continue;
+                    }
+                    $base = $y + match (count($renglones)) {
+                        1 => 38,
+                        2 => [34, 63][$r],
+                        default => [34, 62, 92][$r] ?? 92,
+                    };
+                    if ($r < $principales) {
+                        $this->celda($imagen, $renglon, $estilo, 22, $xs[$i], $base, self::TINTA);
+                    } else {
+                        $alerta = $this->esEstado($renglon);
+                        $this->celda($imagen, $renglon, $alerta ? 'negrita' : 'normal', 17, $xs[$i], $base, $alerta ? self::ALERTA : self::GRIS);
+                    }
                 }
             }
             $y += $altoFila;
@@ -231,15 +257,33 @@ class ImagenDifusionService
     /** @param  Seccion  $seccion */
     private function altoFila(array $seccion): int
     {
+        $renglones = 1;
         foreach ($seccion['filas'] as $fila) {
             foreach ($fila as $valor) {
-                if (str_contains($valor, "\n")) {
-                    return self::ALTO_FILA_DOBLE;
-                }
+                $renglones = max($renglones, substr_count($valor, "\n") + 1);
             }
         }
 
-        return self::ALTO_FILA;
+        return match (true) {
+            $renglones >= 3 => self::ALTO_FILA_TRIPLE,
+            $renglones === 2 => self::ALTO_FILA_DOBLE,
+            default => self::ALTO_FILA,
+        };
+    }
+
+    /**
+     * Textos que se dibujaron en la última imagen generada, tal como quedaron (con «…» si alguno se recortó).
+     *
+     * @return list<string>
+     */
+    public function textosDibujados(): array
+    {
+        return $this->textos;
+    }
+
+    private function esEstado(string $texto): bool
+    {
+        return in_array($texto, ['Cancelado', 'Suspendido', 'Reprogramado'], true);
     }
 
     private function pie(GdImage $imagen): void
@@ -254,6 +298,10 @@ class ImagenDifusionService
     private function celda(GdImage $imagen, string $texto, string $estilo, int $tamano, array $columna, int $base, array $rgb): void
     {
         [$x, $ancho, $numero] = $columna;
+        // Primero se reduce la letra hasta que el texto quepa completo; solo si ni así cabe, se recorta con «…»
+        while ($tamano > self::TAMANO_MINIMO && $this->anchoTexto($texto, $estilo, $tamano) > $ancho - 24) {
+            $tamano--;
+        }
         $texto = $this->recortar($texto, $estilo, $tamano, $ancho - 24);
         $x = $numero ? $x + $ancho - 12 - $this->anchoTexto($texto, $estilo, $tamano) : $x + 12;
         $this->texto($imagen, $texto, $estilo, $tamano, $x, $base, $rgb);
@@ -266,6 +314,7 @@ class ImagenDifusionService
             $texto = $this->recortar($texto, $estilo, $tamano, $maximo);
         }
         imagettftext($imagen, $tamano, 0, $x, $base, $this->color($imagen, $rgb), $this->fuente($estilo), $texto);
+        $this->textos[] = $texto;
     }
 
     // Recorta con «…» para que el texto quepa en el ancho dado

@@ -22,6 +22,15 @@ use Carbon\CarbonImmutable;
  */
 class DifusionService
 {
+    // Las mismas del portal público (portal/programacion.blade.php)
+    public const ETIQUETAS_ESTADO = [
+        'en juego' => 'En juego',
+        'finalizado' => 'Finalizado',
+        'suspendido' => 'Suspendido',
+        'cancelado' => 'Cancelado',
+        'reprogramado' => 'Reprogramado',
+    ];
+
     public function __construct(
         private readonly ProgramacionPublicaService $programacion,
         private readonly PortalResultadosService $resultados,
@@ -36,36 +45,64 @@ class DifusionService
      */
     public function programacion(CarbonImmutable $lunes): array
     {
+        $hora = fn (Partido $partido): string => $partido->hora_partido !== null ? substr((string) $partido->hora_partido, 0, 5) : 'Por confirmar';
+        $local = fn (Partido $partido): string => $partido->local->nombre ?? 'Por definir';
+        $visitante = fn (Partido $partido): string => $partido->visitante->nombre ?? 'Por definir';
+        $sede = fn (Partido $partido): string => trim(($partido->cancha->nombre ?? 'Cancha por confirmar').' · '.($partido->jornada->grupo->categoria->nombre ?? ''), ' ·');
+
         $secciones = [];
         foreach ($this->programacion->semana($lunes) as $dia => $partidos) {
             $titulo = $this->fecha(CarbonImmutable::parse($dia), 'l j \d\e F');
-            $hora = fn (Partido $partido): string => $partido->hora_partido !== null ? substr((string) $partido->hora_partido, 0, 5) : 'Por confirmar';
-            $vs = fn (Partido $partido): string => ($partido->local->nombre ?? 'Por definir').' vs. '.($partido->visitante->nombre ?? 'Por definir');
             $secciones[] = [
                 'titulo' => $titulo,
                 'columnas' => [
-                    ['titulo' => 'Hora', 'ancho' => 12],
-                    ['titulo' => 'Partido', 'ancho' => 44, 'negrita' => true],
-                    ['titulo' => 'Cancha', 'ancho' => 24],
-                    ['titulo' => 'Categoría', 'ancho' => 20],
+                    ['titulo' => 'Hora', 'ancho' => 10],
+                    ['titulo' => 'Partido', 'ancho' => 40, 'negrita' => true],
+                    ['titulo' => 'Cancha', 'ancho' => 22],
+                    ['titulo' => 'Categoría', 'ancho' => 14],
+                    ['titulo' => 'Estado', 'ancho' => 14, 'negrita' => true],
                 ],
                 'filas' => $partidos->map(fn (Partido $partido): array => [
                     $hora($partido),
-                    $vs($partido),
+                    $local($partido).' vs. '.$visitante($partido),
                     $partido->cancha->nombre ?? 'Por confirmar',
                     $partido->jornada->grupo->categoria->nombre ?? '',
+                    $this->estado($partido),
                 ])->values()->all(),
-                // En la imagen de 1080 px el partido ocupa casi todo el ancho y la cancha y la categoría van abajo
+                // En la imagen de 1080 px cada equipo va en su renglón (nunca se recorta) y la cancha y la categoría
+                // abajo; el estado (Cancelado, Suspendido…) va bajo la hora
                 'imagen' => [
                     'titulo' => $titulo,
                     'columnas' => [
-                        ['titulo' => 'Hora', 'ancho' => 15],
-                        ['titulo' => 'Partido', 'ancho' => 85, 'negrita' => true],
+                        ['titulo' => 'Hora', 'ancho' => 18],
+                        ['titulo' => 'Partido', 'ancho' => 82, 'negrita' => true],
                     ],
                     'filas' => $partidos->map(fn (Partido $partido): array => [
-                        $hora($partido),
-                        $vs($partido)."\n".trim(($partido->cancha->nombre ?? 'Cancha por confirmar').' · '.($partido->jornada->grupo->categoria->nombre ?? ''), ' ·'),
+                        trim($hora($partido)."\n".$this->estado($partido)),
+                        $local($partido)."\nvs. ".$visitante($partido)."\n".$sede($partido),
                     ])->values()->all(),
+                ],
+            ];
+        }
+
+        // Respuesta 53 del PO: los partidos de esta semana que se reprogramaron a otra se avisan, como en el portal
+        $movidos = $this->programacion->reprogramadosAOtraSemana($lunes);
+        if ($movidos->isNotEmpty()) {
+            $nueva = fn (Partido $partido): string => CarbonImmutable::parse($partido->fecha_partido)->format('d/m/Y').($partido->hora_partido !== null ? ', '.substr((string) $partido->hora_partido, 0, 5).' h' : '');
+            $secciones[] = [
+                'titulo' => 'Reprogramados a otra semana',
+                'columnas' => [
+                    ['titulo' => 'Partido', 'ancho' => 62, 'negrita' => true],
+                    ['titulo' => 'Nueva fecha', 'ancho' => 38],
+                ],
+                'filas' => $movidos->map(fn (Partido $partido): array => [$local($partido).' vs. '.$visitante($partido), $nueva($partido)])->values()->all(),
+                'imagen' => [
+                    'titulo' => 'Reprogramados a otra semana',
+                    'columnas' => [
+                        ['titulo' => 'Partido', 'ancho' => 64, 'negrita' => true],
+                        ['titulo' => 'Nueva fecha', 'ancho' => 36],
+                    ],
+                    'filas' => $movidos->map(fn (Partido $partido): array => [$local($partido)."\nvs. ".$visitante($partido)."\n", $nueva($partido)])->values()->all(),
                 ],
             ];
         }
@@ -77,6 +114,12 @@ class DifusionService
             'secciones' => $secciones,
             'vacio' => 'No hay partidos publicados esta semana.',
         ];
+    }
+
+    // Mismas etiquetas del portal (portal/programacion): un partido que no se va a jugar no sale como programado
+    public function estado(Partido $partido): string
+    {
+        return self::ETIQUETAS_ESTADO[$partido->estado] ?? '';
     }
 
     /**
@@ -158,11 +201,15 @@ class DifusionService
         }
 
         $personas = $vigente->pluck('persona_id')->filter()->unique()->count();
+        // Igual que el resumen de /castigados: las sanciones de equipo se cuentan aparte
+        $deEquipo = $vigente->whereNull('persona_id')->count();
+        $resumen = ($personas === 1 ? '1 persona suspendida' : $personas.' personas suspendidas')
+            .($deEquipo > 0 ? ' · '.($deEquipo === 1 ? '1 sanción de equipo' : $deEquipo.' sanciones de equipo') : '');
 
         return [
             'tipo' => 'boletin',
             'titulo' => 'Boletín de castigados',
-            'subtitulo' => ($personas === 1 ? '1 persona suspendida' : $personas.' personas suspendidas').' · vigente al '.$this->fecha($this->hoy(), 'j \d\e F \d\e Y'),
+            'subtitulo' => $resumen.' · vigente al '.$this->fecha($this->hoy(), 'j \d\e F \d\e Y'),
             'secciones' => $secciones,
             'vacio' => 'No hay castigados vigentes.',
         ];

@@ -60,10 +60,11 @@ class DifusionTest extends TestCase
         parent::tearDown();
     }
 
-    // Criterio de permisos: Secretario, Presidente y Administrador General exportan; los demás roles no
-    public function test_solo_secretario_presidente_y_administrador_exportan(): void
+    // Permisos (decisión del PO, 01/12/2026): Secretario, Presidente, Programador de Partidos y Administrador General
+    // exportan; el Tesorero no (su parte de RF-16 son los documentos oficiales de HU-069) ni los roles de club
+    public function test_solo_secretario_presidente_programador_y_administrador_exportan(): void
     {
-        foreach (['Secretario', 'Presidente', 'Administrador General'] as $rol) {
+        foreach (['Secretario', 'Presidente', 'Programador de Partidos', 'Administrador General'] as $rol) {
             $usuario = $this->usuario($rol);
             $this->actingAs($usuario)->get(route('difusion.index'))
                 ->assertOk()
@@ -73,7 +74,7 @@ class DifusionTest extends TestCase
             $this->assertContains('Exportar para difusión', $this->opcionesDelMenu($usuario));
         }
 
-        foreach (['Tesorero', 'Programador de Partidos', 'Delegado del Club', 'Jugador'] as $rol) {
+        foreach (['Tesorero', 'Capturista', 'Delegado del Club', 'Jugador'] as $rol) {
             $usuario = $this->usuario($rol);
             $this->actingAs($usuario)->get(route('difusion.index'))->assertForbidden();
             $this->actingAs($usuario)->get(route('difusion.exportar', ['boletin', 'pdf']))->assertForbidden();
@@ -188,8 +189,52 @@ class DifusionTest extends TestCase
         TablaPosicion::create(['grupo_id' => $grupoViejo->id, 'equipo_id' => $this->equipo($grupoViejo)->id, 'posicion' => 1, 'pj' => 1, 'pg' => 1, 'pe' => 0, 'pp' => 0, 'gf' => 1, 'gc' => 0, 'dg' => 1, 'puntos' => 3]);
 
         $this->actingAs($secretario)->get(route('difusion.exportar', ['tabla', 'pdf', 'grupo' => $grupoViejo->id]))->assertNotFound();
-        $this->actingAs($secretario)->get(route('difusion.exportar', ['boletin', 'imagen', 'pagina' => 9]))->assertNotFound();
+        // El boletín vacío es una sola imagen: la 2 (total + 1) ya no existe
+        $this->actingAs($secretario)->get(route('difusion.exportar', ['boletin', 'imagen', 'pagina' => 1]))->assertOk();
+        $this->actingAs($secretario)->get(route('difusion.exportar', ['boletin', 'imagen', 'pagina' => 2]))->assertNotFound();
+        $this->actingAs($secretario)->get(route('difusion.exportar', ['boletin', 'imagen', 'pagina' => 0]))->assertNotFound();
+        // ?grupo[]=… no se convierte en el grupo 1
+        $this->actingAs($secretario)->get(route('difusion.exportar', ['tabla', 'pdf']).'?grupo[]='.$this->grupo->id)->assertNotFound();
         $this->actingAs($secretario)->get('/difusion/otra/pdf')->assertNotFound();
+    }
+
+    // Revisión del #123: un partido cancelado o suspendido sale marcado, con las etiquetas del portal, en el PDF y en la imagen
+    public function test_un_partido_cancelado_o_suspendido_sale_marcado(): void
+    {
+        Partido::query()->whereKey($this->partido->id)->update(['estado' => 'cancelado']);
+        $lunes = Carbon::parse('2026-11-09')->toImmutable();
+
+        $documento = app(DifusionService::class)->programacion($lunes);
+        $fila = $documento['secciones'][0]['filas'][0];
+        $this->assertSame('Cancelado', end($fila));
+        $this->assertStringContainsString("\nCancelado", $documento['secciones'][0]['imagen']['filas'][0][0]);
+
+        $this->requiereGd();
+        $imagenes = app(ImagenDifusionService::class);
+        $imagenes->png($documento, 1);
+        $this->assertContains('Cancelado', $imagenes->textosDibujados());
+    }
+
+    // Revisión del #123: los nombres de los equipos nunca se recortan en la imagen (programación y tabla)
+    public function test_los_nombres_de_equipo_no_se_recortan_en_la_imagen(): void
+    {
+        $this->requiereGd();
+        $local = 'Deportivo Morelia Titular';
+        $visitante = 'Atletico Valladolid Mayor';
+        $largo = 'Club Atlético Ixtlán de los Hervores y Anexas';
+        $this->partido->local->update(['nombre' => $local]);
+        $this->partido->visitante->update(['nombre' => $visitante]);
+        $imagenes = app(ImagenDifusionService::class);
+        $difusion = app(DifusionService::class);
+
+        $imagenes->png($difusion->programacion(Carbon::parse('2026-11-09')->toImmutable()), 1);
+        $this->assertContains($local, $imagenes->textosDibujados());
+        $this->assertContains('vs. '.$visitante, $imagenes->textosDibujados());
+
+        $this->partido->local->update(['nombre' => $largo]);
+        $imagenes->png($difusion->tabla($this->grupo->fresh()), 1);
+        $this->assertContains($largo, $imagenes->textosDibujados());
+        $this->assertEmpty(array_filter($imagenes->textosDibujados(), fn (string $texto): bool => str_contains($texto, '…')));
     }
 
     private function requiereGd(): void

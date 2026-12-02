@@ -311,6 +311,8 @@ class RoleAndPermissionSeeder extends Seeder
             'partidos.programar',
             'partidos.reprogramar',
             'cedulas.ver',
+            // HU-068: exporta la programación que arma, y también tablas y boletín (ERS, Tabla 17, RF-16); decisión del PO, 01/12/2026
+            'difusion.exportar',
         ];
         $this->sincronizar($rolesCreados['Programador de Partidos'], $permisosProgramador);
 
