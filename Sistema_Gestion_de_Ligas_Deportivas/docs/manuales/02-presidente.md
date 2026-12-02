@@ -5,7 +5,7 @@ Supervisas las temporadas y sus reglas, autorizas los acuerdos que se vuelven re
 Antes, lee **00 · Primeros pasos**.
 
 ## Tu menú
-- **Gobierno:** Asambleas.
+- **Gobierno:** Asambleas y Exportar para difusión.
 - **Operación deportiva:** Temporadas, Canchas e Historial de equipos.
 - **Disciplina:** Inconformidades y recursos.
 - **Finanzas:** Reporte financiero y Documentos oficiales.
@@ -31,3 +31,6 @@ Cuando la Comisión rechaza la inconformidad de un club, el club puede apelar an
 ## 4. Finanzas y documentos
 - **Reporte financiero:** elige el periodo, el club o el concepto y toca **Generar reporte**. Se descarga en PDF o CSV.
 - **Documentos oficiales:** cédulas oficiales, estados de cuenta por club y constancias de jugador en PDF.
+
+## 5. Exportar para difusión
+**Gobierno → Exportar para difusión.** Elige la semana o el grupo y descarga la programación, la tabla o el boletín en **PDF carta** o en **imagen** para redes. Detalle en el manual del **Secretario**.

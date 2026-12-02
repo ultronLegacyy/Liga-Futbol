@@ -5,7 +5,7 @@ Eres quien administra el sistema: cuentas, roles y permisos, la aprobación de l
 Antes, lee **00 · Primeros pasos**. Tu cuenta usa **segundo factor**.
 
 ## Tu menú
-- **Gobierno:** Dashboard, Gobernanza, Usuarios, Roles y permisos, Asambleas, Comunicados y Registro de correos.
+- **Gobierno:** Dashboard, Gobernanza, Usuarios, Roles y permisos, Asambleas, Comunicados, Exportar para difusión y Registro de correos.
 - **Operación deportiva:** Resultados por validar, Cédulas en papel, Temporadas, Canchas, Jugadores, Personas, Historial de equipos y Árbitros.
 - **Disciplina** y **Finanzas:** todas las opciones.
 
