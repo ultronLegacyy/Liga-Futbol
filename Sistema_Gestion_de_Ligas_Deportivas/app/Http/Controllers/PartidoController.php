@@ -194,7 +194,7 @@ class PartidoController extends Controller
                 'equipoVisitanteNuevo',
                 'canchaAnterior',
                 'canchaNueva',
-            ])->latest(),
+            ]),
         ]);
 
         return view('partidos.historial', compact('partido'));

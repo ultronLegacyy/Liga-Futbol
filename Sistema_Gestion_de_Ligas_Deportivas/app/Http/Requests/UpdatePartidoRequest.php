@@ -89,12 +89,16 @@ class UpdatePartidoRequest extends FormRequest
     {
         return [
             'equipo_local_id.required' => 'El equipo local es obligatorio.',
+            'equipo_local_id.integer' => 'El equipo local seleccionado no es válido.',
             'equipo_local_id.exists' => 'El equipo local debe pertenecer al grupo de la jornada.',
             'equipo_local_id.different' => 'El equipo local debe ser distinto al equipo visitante.',
             'equipo_visitante_id.required' => 'El equipo visitante es obligatorio.',
+            'equipo_visitante_id.integer' => 'El equipo visitante seleccionado no es válido.',
             'equipo_visitante_id.exists' => 'El equipo visitante debe pertenecer al grupo de la jornada.',
             'equipo_visitante_id.different' => 'El equipo visitante debe ser distinto al equipo local.',
+            'cancha_id.integer' => 'La cancha seleccionada no es válida.',
             'cancha_id.exists' => 'La cancha seleccionada no es válida.',
+            'arbitro_id.integer' => 'El árbitro seleccionado no es válido.',
             'arbitro_id.exists' => 'El árbitro seleccionado no es válido.',
             'fecha_partido.date_format' => 'La fecha del partido debe tener el formato YYYY-MM-DD.',
             'fecha_partido.after_or_equal' => 'La fecha del partido no puede ser anterior al inicio de la jornada.',

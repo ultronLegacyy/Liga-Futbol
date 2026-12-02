@@ -23,19 +23,19 @@ return new class () extends Migration {
         if (! Schema::hasTable('ajustes_programacion')) {
             Schema::create('ajustes_programacion', function (Blueprint $table) {
                 $table->id();
-                $table->foreignId('grupo_id')->constrained('grupos')->cascadeOnDelete();
+                $table->foreignId('grupo_id')->constrained('grupos')->restrictOnDelete();
                 $table->foreignId('jornada_id')->nullable()->constrained('jornadas')->nullOnDelete();
                 $table->foreignId('partido_id')->nullable()->constrained('partidos')->nullOnDelete();
                 $table->foreignId('usuario_id')->constrained('usuarios')->restrictOnDelete();
                 $table->string('tipo_ajuste', 30);
 
-                $table->foreignId('equipo_local_anterior_id')->nullable()->constrained('equipos')->nullOnDelete();
-                $table->foreignId('equipo_visitante_anterior_id')->nullable()->constrained('equipos')->nullOnDelete();
-                $table->foreignId('equipo_local_nuevo_id')->nullable()->constrained('equipos')->nullOnDelete();
-                $table->foreignId('equipo_visitante_nuevo_id')->nullable()->constrained('equipos')->nullOnDelete();
+                $table->foreignId('equipo_local_anterior_id')->nullable()->constrained('equipos')->restrictOnDelete();
+                $table->foreignId('equipo_visitante_anterior_id')->nullable()->constrained('equipos')->restrictOnDelete();
+                $table->foreignId('equipo_local_nuevo_id')->nullable()->constrained('equipos')->restrictOnDelete();
+                $table->foreignId('equipo_visitante_nuevo_id')->nullable()->constrained('equipos')->restrictOnDelete();
 
-                $table->foreignId('cancha_anterior_id')->nullable()->constrained('canchas')->nullOnDelete();
-                $table->foreignId('cancha_nueva_id')->nullable()->constrained('canchas')->nullOnDelete();
+                $table->foreignId('cancha_anterior_id')->nullable()->constrained('canchas')->restrictOnDelete();
+                $table->foreignId('cancha_nueva_id')->nullable()->constrained('canchas')->restrictOnDelete();
                 $table->date('fecha_anterior')->nullable();
                 $table->date('fecha_nueva')->nullable();
                 $table->time('hora_anterior')->nullable();

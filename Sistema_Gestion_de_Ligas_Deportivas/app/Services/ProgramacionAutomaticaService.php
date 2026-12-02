@@ -508,9 +508,11 @@ class ProgramacionAutomaticaService
             }
 
             if ($jornadasAutoProgramadas !== []) {
-                Jornada::whereIn('id', array_keys($jornadasAutoProgramadas))
-                    ->where('generada_automaticamente', false)
-                    ->update(['generada_automaticamente' => true]);
+                foreach ($jornadasBorrador as $jornadaBorrador) {
+                    if (isset($jornadasAutoProgramadas[$jornadaBorrador->id]) && ! $jornadaBorrador->generada_automaticamente) {
+                        $jornadaBorrador->update(['generada_automaticamente' => true]);
+                    }
+                }
             }
 
             return [

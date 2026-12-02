@@ -1040,6 +1040,16 @@ class ProgramacionJornadaService
             $this->bloquearEquiposPorIds([$origen->equipo_local_id, $origen->equipo_visitante_id, $equipoDescansoId]);
             $arbitros = $this->bloquearArbitrosPorIds([$origen->arbitro_id]);
 
+            $motivosSancion = self::motivosSancionVigentePorEquipos([$equipoDescansoId]);
+            if (isset($motivosSancion[$equipoDescansoId])) {
+                $equipoDescanso = Equipo::query()->find($equipoDescansoId);
+                $nombreEquipo = $equipoDescanso->nombre ?? "#{$equipoDescansoId}";
+
+                throw ValidationException::withMessages([
+                    'tipo_destino' => "El equipo {$nombreEquipo} no puede ser asignado al enfrentamiento porque {$motivosSancion[$equipoDescansoId]}.",
+                ]);
+            }
+
             return $this->auditService->conMotivo($motivoTexto, function () use (
                 $jornadaBloqueada,
                 $origen,

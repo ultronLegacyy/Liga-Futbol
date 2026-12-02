@@ -14,9 +14,11 @@ use App\Models\Partido;
 use App\Models\Temporada;
 use App\Models\User;
 use App\Services\GeneradorEnfrentamientosService;
+use App\Services\ProgramacionJornadaService;
 use Database\Seeders\RoleAndPermissionSeeder;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\ValidationException;
 use LogicException;
 use Tests\TestCase;
 
@@ -440,6 +442,17 @@ class AjusteManualProgramacionTest extends TestCase
             ])
             ->assertRedirect();
 
+        $this->actingAs($this->programador)
+            ->post(route('grupos.previsualizar-rol', $grupo2), [
+                'fecha_inicio' => '2026-06-13',
+                'intervalo_dias' => 7,
+                'dias_duracion' => 1,
+                'vueltas' => 1,
+                'sobrescribir' => 1,
+            ])
+            ->assertOk()
+            ->assertSee('Atención: existen 1 ajuste(s) manual(es) en las jornadas actuales (HU-034)');
+
         $propuesta2 = $this->generadorService->generarPropuestaRol($grupo2, [
             'fecha_inicio' => '2026-06-13',
             'asignar_horarios' => false,
@@ -451,6 +464,13 @@ class AjusteManualProgramacionTest extends TestCase
         $this->assertNotNull($ajusteHuerfano);
         $this->assertNull($ajusteHuerfano->partido_id);
         $this->assertNull($ajusteHuerfano->jornada_id);
+
+        $this->actingAs($this->programador)
+            ->get(route('grupos.jornadas.index', $grupo2))
+            ->assertOk()
+            ->assertSee('Historial de ajustes manuales del grupo (HU-034)')
+            ->assertSee('Jornada previa (regenerada)')
+            ->assertSee('Ajuste que se conservará en historial aunque se regenere el rol.');
     }
 
     public function test_rbac_inmutabilidad_modelo_y_bloqueos_de_temporada_y_estado(): void
@@ -520,6 +540,147 @@ class AjusteManualProgramacionTest extends TestCase
                 'motivo' => 'Intento de ajuste en temporada ya cerrada.',
             ])
             ->assertForbidden();
+    }
+
+    public function test_mensajes_validacion_en_espanol_en_ajustar_borrador_para_tipos_invalidos(): void
+    {
+        [$jornada] = $this->generarBorradorAutoProgramado(4);
+        $motivoValido = 'Motivo válido para probar mensajes de validación en español.';
+
+        $r1 = $this->actingAs($this->programador)
+            ->post(route('jornadas.ajustar-borrador', $jornada), [
+                'operacion' => ['intercambiar_horarios'],
+                'partido_origen_id' => 'abc',
+                'partido_destino_id' => 4.5,
+                'motivo' => $motivoValido,
+            ]);
+        $r1->assertSessionHasErrors([
+            'operacion' => 'La operación de ajuste debe ser una cadena de texto válida.',
+            'partido_origen_id' => 'El partido de origen seleccionado no es válido.',
+            'partido_destino_id' => 'El partido de destino seleccionado no es válido.',
+        ]);
+
+        $r2 = $this->actingAs($this->programador)
+            ->post(route('jornadas.ajustar-borrador', $jornada), [
+                'operacion' => 'intercambiar_equipos',
+                'partido_origen_id' => [3],
+                'lado_origen' => ['local'],
+                'tipo_destino' => ['descanso'],
+                'lado_destino' => ['visitante'],
+                'motivo' => $motivoValido,
+            ]);
+        $r2->assertSessionHasErrors([
+            'partido_origen_id' => 'El partido de origen seleccionado no es válido.',
+            'lado_origen' => 'El rol del equipo de origen debe ser una cadena de texto válida.',
+            'tipo_destino' => 'El destino del intercambio debe ser una cadena de texto válida.',
+            'lado_destino' => 'El rol del equipo de destino debe ser una cadena de texto válida.',
+        ]);
+    }
+
+    public function test_intercambio_con_equipo_descanso_sancionado_es_rechazado(): void
+    {
+        [$jornada, $partidos] = $this->generarBorradorAutoProgramado(5);
+        $partidoA = $partidos[0];
+        $equipoDescanso = Equipo::query()->findOrFail($jornada->equipo_descanso_id);
+        $equipoDescanso->update(['partidos_default_acumulados' => 3]);
+
+        $visitanteOriginalId = $partidoA->equipo_visitante_id;
+
+        $this->actingAs($this->programador)
+            ->post(route('jornadas.ajustar-borrador', $jornada), [
+                'operacion' => 'intercambiar_equipos',
+                'partido_origen_id' => $partidoA->id,
+                'lado_origen' => 'visitante',
+                'tipo_destino' => 'descanso',
+                'motivo' => 'Intento de ingreso de equipo en descanso con sanción por defaults.',
+            ])
+            ->assertSessionHasErrors('tipo_destino');
+
+        $this->assertSame($visitanteOriginalId, $partidoA->fresh()->equipo_visitante_id);
+        $this->assertSame($equipoDescanso->id, $jornada->fresh()->equipo_descanso_id);
+        $this->assertDatabaseCount('ajustes_programacion', 0);
+    }
+
+    public function test_servicio_rechaza_ajuste_si_jornada_no_es_borrador_y_protege_equipo_contra_si_mismo(): void
+    {
+        [$jornada, $partidos] = $this->generarBorradorAutoProgramado(4);
+        $partidoA = $partidos[0];
+        $partidoB = $partidos[1];
+        $service = app(ProgramacionJornadaService::class);
+
+        // 1. Guarda interna dentro del lockForUpdate cuando la jornada ya salió de borrador
+        $jornada->update(['estado' => Jornada::ESTADO_EN_REVISION]);
+        try {
+            $service->ajustarEnfrentamientoOIntercambioBorrador($jornada, [
+                'operacion' => 'intercambiar_horarios',
+                'partido_origen_id' => $partidoA->id,
+                'partido_destino_id' => $partidoB->id,
+                'motivo' => 'Prueba directa del servicio sobre jornada en revisión.',
+            ], $this->programador);
+            $this->fail('Se esperaba ValidationException cuando la jornada ya no está en borrador.');
+        } catch (ValidationException $e) {
+            $this->assertArrayHasKey('operacion', $e->errors());
+        }
+
+        // 2. Guarda defensiva contra enfrentamiento de un equipo consigo mismo
+        $jornada->update(['estado' => Jornada::ESTADO_BORRADOR]);
+        $partidoB->update(['equipo_local_id' => $partidoA->equipo_local_id]);
+
+        try {
+            $service->ajustarEnfrentamientoOIntercambioBorrador($jornada, [
+                'operacion' => 'intercambiar_equipos',
+                'partido_origen_id' => $partidoA->id,
+                'lado_origen' => 'visitante',
+                'tipo_destino' => 'partido',
+                'partido_destino_id' => $partidoB->id,
+                'lado_destino' => 'local',
+                'motivo' => 'Prueba directa de guarda defensiva contra equipo duplicado.',
+            ], $this->programador);
+            $this->fail('Se esperaba ValidationException al provocar enfrentamiento de un equipo contra sí mismo.');
+        } catch (ValidationException $e) {
+            $this->assertArrayHasKey('partido_destino_id', $e->errors());
+        }
+    }
+
+    public function test_concurrencia_secuencial_y_auditoria_por_modelo_en_jornada_autoprogramada(): void
+    {
+        [$jornada, $partidos] = $this->generarBorradorAutoProgramado(4);
+        $partidoA = $partidos[0];
+        $partidoB = $partidos[1];
+
+        $this->assertDatabaseHas('auditoria_logs', [
+            'tabla_afectada' => 'jornadas',
+            'registro_id' => $jornada->id,
+        ]);
+
+        $canchaOrigA = $partidoA->cancha_id;
+        $horaOrigA = $partidoA->hora_partido;
+        $canchaOrigB = $partidoB->cancha_id;
+        $horaOrigB = $partidoB->hora_partido;
+
+        $this->actingAs($this->programador)
+            ->post(route('jornadas.ajustar-borrador', $jornada), [
+                'operacion' => 'intercambiar_horarios',
+                'partido_origen_id' => $partidoA->id,
+                'partido_destino_id' => $partidoB->id,
+                'motivo' => 'Primer intercambio consecutivo sobre el mismo par de partidos.',
+            ])
+            ->assertRedirect();
+
+        $this->actingAs($this->programador)
+            ->post(route('jornadas.ajustar-borrador', $jornada), [
+                'operacion' => 'intercambiar_horarios',
+                'partido_origen_id' => $partidoA->id,
+                'partido_destino_id' => $partidoB->id,
+                'motivo' => 'Segundo intercambio consecutivo restaurando horarios originales.',
+            ])
+            ->assertRedirect();
+
+        $this->assertSame($canchaOrigA, $partidoA->fresh()->cancha_id);
+        $this->assertSame($horaOrigA, $partidoA->fresh()->hora_partido);
+        $this->assertSame($canchaOrigB, $partidoB->fresh()->cancha_id);
+        $this->assertSame($horaOrigB, $partidoB->fresh()->hora_partido);
+        $this->assertSame(4, AjusteProgramacion::query()->where('jornada_id', $jornada->id)->count());
     }
 
     /**

@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Requests\AjustarBorradorJornadaRequest;
 use App\Http\Requests\StoreJornadaRequest;
 use App\Http\Requests\UpdateJornadaRequest;
+use App\Models\AjusteProgramacion;
 use App\Models\Cancha;
 use App\Models\Grupo;
 use App\Models\Jornada;
@@ -41,7 +42,22 @@ class JornadaController extends Controller
 
         $equipos = $grupo->equipos;
 
-        return view('jornadas.index', compact('grupo', 'jornadas', 'equipos'));
+        $ajustesGrupo = AjusteProgramacion::query()
+            ->where('grupo_id', $grupo->id)
+            ->with([
+                'usuario',
+                'jornada',
+                'equipoLocalAnterior',
+                'equipoVisitanteAnterior',
+                'equipoLocalNuevo',
+                'equipoVisitanteNuevo',
+                'canchaAnterior',
+                'canchaNueva',
+            ])
+            ->latest()
+            ->get();
+
+        return view('jornadas.index', compact('grupo', 'jornadas', 'equipos', 'ajustesGrupo'));
     }
 
     /**
@@ -95,7 +111,7 @@ class JornadaController extends Controller
                 'equipoVisitanteNuevo',
                 'canchaAnterior',
                 'canchaNueva',
-            ])->latest(),
+            ]),
         ]);
 
         $grupo = $jornada->grupo;
