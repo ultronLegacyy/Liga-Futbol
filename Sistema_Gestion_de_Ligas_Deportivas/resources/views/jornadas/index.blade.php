@@ -153,5 +153,17 @@
             {{ $jornadas->links() }}
         </div>
     @endif
+
+    @if (isset($ajustesGrupo) && $ajustesGrupo->isNotEmpty())
+        <div class="pt-6 border-t border-gray-700 space-y-3">
+            <div>
+                <h3 class="text-lg font-bold text-white">Historial de ajustes manuales del grupo (HU-034)</h3>
+                <p class="text-xs text-gray-400">
+                    Bitácora auditable de todos los ajustes manuales realizados sobre borradores de este grupo (incluye jornadas regeneradas).
+                </p>
+            </div>
+            @include('jornadas.partials._tabla-ajustes', ['ajustes' => $ajustesGrupo, 'mostrarJornada' => true])
+        </div>
+    @endif
 </div>
 @endsection

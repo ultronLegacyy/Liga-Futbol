@@ -116,5 +116,79 @@
             </x-table>
         @endif
     </div>
+
+    {{-- Ajustes manuales realizados sobre el borrador generado automáticamente (HU-034 / RF-07.4) --}}
+    <div class="bg-gray-800 border border-gray-700 rounded-xl p-4 sm:p-6 space-y-4">
+        <div>
+            <h3 class="text-lg font-bold text-white">Ajustes Manuales al Borrador (HU-034 / RF-07.4)</h3>
+            <p class="text-xs text-gray-400">
+                Registro de modificaciones manuales realizadas sobre la programación generada automáticamente antes de su publicación oficial.
+            </p>
+        </div>
+
+        @if ($partido->ajustesProgramacion->isEmpty())
+            <div class="bg-gray-900/50 border border-gray-700 rounded-xl p-8 text-center text-gray-400">
+                <p class="text-base font-medium text-gray-300">Sin ajustes manuales en borrador</p>
+                <p class="text-xs text-gray-500 mt-1">No se han registrado ajustes manuales sobre la programación automática de este partido.</p>
+            </div>
+        @else
+            <x-table caption="Historial de ajustes manuales al borrador del partido">
+                <thead class="bg-gray-700/50 text-gray-200 uppercase text-xs">
+                    <tr>
+                        <th scope="col" class="px-4 py-3 text-left">Fecha Registro</th>
+                        <th scope="col" class="px-4 py-3 text-left">Usuario</th>
+                        <th scope="col" class="px-4 py-3 text-left">Tipo</th>
+                        <th scope="col" class="px-4 py-3 text-left">Enfrentamiento (Ant. &rarr; Nvo.)</th>
+                        <th scope="col" class="px-4 py-3 text-left">Cancha y Horario (Ant. &rarr; Nvo.)</th>
+                        <th scope="col" class="px-4 py-3 text-left">Motivo Registrado</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-700">
+                    @foreach ($partido->ajustesProgramacion as $ajuste)
+                        <tr class="hover:bg-gray-750">
+                            <td class="px-4 py-3 text-sm text-gray-300 whitespace-nowrap">
+                                <div>{{ $ajuste->created_at->format('d/m/Y') }}</div>
+                                <div class="text-xs text-gray-500">{{ $ajuste->created_at->format('H:i:s') }} hrs</div>
+                            </td>
+                            <td class="px-4 py-3 text-sm text-white font-medium whitespace-nowrap">
+                                {{ $ajuste->usuario->name ?? 'Usuario #'.$ajuste->usuario_id }}
+                            </td>
+                            <td class="px-4 py-3 text-sm whitespace-nowrap">
+                                <x-badge variant="info">{{ $ajuste->etiquetaTipo() }}</x-badge>
+                            </td>
+                            <td class="px-4 py-3 text-xs text-gray-300">
+                                @if ($ajuste->cambioEnfrentamiento())
+                                    <div class="text-gray-400 line-through">{{ $ajuste->equipoLocalAnterior->nombre ?? 'Local' }} vs {{ $ajuste->equipoVisitanteAnterior->nombre ?? 'Visitante' }}</div>
+                                    <div class="text-green-400 font-medium">{{ $ajuste->equipoLocalNuevo->nombre ?? 'Local' }} vs {{ $ajuste->equipoVisitanteNuevo->nombre ?? 'Visitante' }}</div>
+                                @else
+                                    <span class="text-gray-400">Sin cambio de equipos</span>
+                                @endif
+                            </td>
+                            <td class="px-4 py-3 text-xs text-gray-300 space-y-1">
+                                @if ($ajuste->cambioCancha())
+                                    <div>
+                                        <span class="text-gray-400 line-through">{{ $ajuste->canchaAnterior->nombre ?? 'Sin cancha' }}</span>
+                                        &rarr; <span class="text-green-400 font-medium">{{ $ajuste->canchaNueva->nombre ?? 'Sin cancha' }}</span>
+                                    </div>
+                                @endif
+                                @if ($ajuste->cambioHorario())
+                                    <div>
+                                        <span class="text-gray-400 line-through">{{ $ajuste->fecha_anterior ? $ajuste->fecha_anterior->format('d/m/Y') : '-' }} {{ $ajuste->hora_anterior ? \Carbon\Carbon::parse($ajuste->hora_anterior)->format('H:i') : '' }}</span>
+                                        &rarr; <span class="text-green-400 font-medium">{{ $ajuste->fecha_nueva ? $ajuste->fecha_nueva->format('d/m/Y') : '-' }} {{ $ajuste->hora_nueva ? \Carbon\Carbon::parse($ajuste->hora_nueva)->format('H:i') : '' }}</span>
+                                    </div>
+                                @endif
+                                @if (! $ajuste->cambioCancha() && ! $ajuste->cambioHorario())
+                                    <span class="text-gray-400">Sin cambios de cancha/horario</span>
+                                @endif
+                            </td>
+                            <td class="px-4 py-3 text-sm text-gray-200 max-w-xs break-words italic">
+                                "{{ $ajuste->motivo }}"
+                            </td>
+                        </tr>
+                    @endforeach
+                </tbody>
+            </x-table>
+        @endif
+    </div>
 </div>
 @endsection

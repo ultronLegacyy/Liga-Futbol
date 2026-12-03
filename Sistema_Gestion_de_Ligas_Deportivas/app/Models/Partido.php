@@ -71,6 +71,8 @@ class Partido extends Model
         'fecha_partido',
         'hora_partido',
         'estado',
+        'generado_automaticamente',
+        'programado_automaticamente',
     ];
 
     /**
@@ -80,7 +82,19 @@ class Partido extends Model
     {
         return [
             'fecha_partido' => 'date:Y-m-d',
+            'generado_automaticamente' => 'boolean',
+            'programado_automaticamente' => 'boolean',
         ];
+    }
+
+    public function esGeneradoAutomaticamente(): bool
+    {
+        return (bool) $this->generado_automaticamente || (bool) $this->programado_automaticamente;
+    }
+
+    public function esProgramadoAutomaticamente(): bool
+    {
+        return (bool) $this->programado_automaticamente;
     }
 
     /**
@@ -195,6 +209,12 @@ class Partido extends Model
     public function reprogramaciones(): HasMany
     {
         return $this->hasMany(ReprogramacionPartido::class, 'partido_id')->latest();
+    }
+
+    /** @return HasMany<AjusteProgramacion, $this> */
+    public function ajustesProgramacion(): HasMany
+    {
+        return $this->hasMany(AjusteProgramacion::class, 'partido_id')->latest();
     }
 
     // HU-056: la llave de liguilla que se decide en este partido, si lo es
