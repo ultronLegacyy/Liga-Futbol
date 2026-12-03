@@ -39,7 +39,7 @@ class PortalResultadosService
         return Grupo::query()
             ->whereIn('id', TablaPosicion::query()->select('grupo_id'))
             ->when($soloTemporadaEnCurso, fn ($consulta) => $consulta->whereIn('temporada_id', $this->temporadasEnCurso()))
-            ->with('categoria:id,nombre,rama', 'temporada:id,nombre')
+            ->with('categoria:id,nombre,rama', 'temporada:id,nombre,tipo,tipo_detalle')
             ->orderByDesc('temporada_id')
             ->orderBy('categoria_id')
             ->orderBy('nombre')

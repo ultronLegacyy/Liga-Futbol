@@ -11,9 +11,11 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use RuntimeException;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use Throwable;
@@ -21,23 +23,35 @@ use Throwable;
 class TemporadaController extends Controller
 {
     /**
-     * Listar temporadas en JSON o mediante la vista Blade.
+     * Listar temporadas en JSON o mediante la vista Blade, con filtro opcional por tipo de torneo (HU-061).
      */
-    public function index(): View|JsonResponse
+    public function index(Request $request): View|JsonResponse
     {
         Gate::authorize('viewAny', Temporada::class);
 
+        $tipoParam = $request->query('tipo');
+        $tipoFiltro = is_string($tipoParam) ? trim($tipoParam) : '';
+        if (! in_array($tipoFiltro, [...array_keys(Temporada::TIPOS), 'especiales'], true)) {
+            $tipoFiltro = '';
+        }
+
         $temporadas = Temporada::query()
+            ->deTipo($tipoFiltro !== '' ? $tipoFiltro : null)
             ->orderByDesc('fecha_inicio')
+            ->orderByDesc('id')
             ->get();
 
-        if (request()->expectsJson()) {
+        if ($request->expectsJson()) {
             return response()->json([
                 'modulo' => 'Temporadas',
+                'filtro_tipo' => $tipoFiltro !== '' ? $tipoFiltro : null,
                 'temporadas' => $temporadas->map(
                     fn (Temporada $temporada): array => [
                         'id' => $temporada->id,
                         'nombre' => $temporada->nombre,
+                        'tipo' => $temporada->tipo ?? Temporada::TIPO_LIGA,
+                        'tipo_detalle' => $temporada->tipo_detalle,
+                        'etiqueta_tipo' => $temporada->etiquetaTipo(),
                         'fecha_inicio' => $temporada->fecha_inicio,
                         'fecha_fin' => $temporada->fecha_fin,
                         'estado' => $temporada->estado,
@@ -46,7 +60,7 @@ class TemporadaController extends Controller
             ]);
         }
 
-        return view('temporadas.index', compact('temporadas'));
+        return view('temporadas.index', compact('temporadas', 'tipoFiltro'));
     }
 
     /**
@@ -60,28 +74,40 @@ class TemporadaController extends Controller
     }
 
     /**
-     * Crear una temporada con su convocatoria inicial.
+     * Crear una temporada o torneo especial (Liga, Copa o Especial) con su convocatoria inicial.
      */
     public function store(Request $request): RedirectResponse
     {
         Gate::authorize('create', Temporada::class);
 
-        $datos = $request->validate($this->reglasTemporada() + [
-            'convocatoria_pdf' => 'required|mimes:pdf|max:5120',
-            'motivo' => 'required|string|max:1000',
-        ]);
+        $datos = $request->validate(
+            $this->reglasTemporada() + [
+                'convocatoria_pdf' => 'required|mimes:pdf|max:5120',
+                'motivo' => 'required|string|max:1000',
+            ],
+            $this->mensajesTemporada()
+        );
+
+        $tipo = is_string($datos['tipo'] ?? null) ? $datos['tipo'] : Temporada::TIPO_LIGA;
+        $tipoDetalle = $tipo === Temporada::TIPO_ESPECIAL && filled($datos['tipo_detalle'] ?? null)
+            ? trim((string) $datos['tipo_detalle'])
+            : null;
 
         $rutaPdf = null;
 
         try {
             app(AuditService::class)->conMotivo(
                 $datos['motivo'],
-                function () use ($request, &$rutaPdf): void {
+                function () use ($request, $datos, $tipo, $tipoDetalle, &$rutaPdf): void {
+                    $ligaId = (int) (DB::table('ligas')->value('id') ?? 1);
+
                     $temporada = Temporada::create([
-                        'liga_id' => 1,
-                        'nombre' => $request->nombre,
-                        'fecha_inicio' => $request->fecha_inicio,
-                        'fecha_fin' => $request->fecha_fin,
+                        'liga_id' => $ligaId,
+                        'nombre' => $datos['nombre'],
+                        'tipo' => $tipo,
+                        'tipo_detalle' => $tipoDetalle,
+                        'fecha_inicio' => $datos['fecha_inicio'],
+                        'fecha_fin' => $datos['fecha_fin'],
                         'estado' => 'activa',
                     ]);
 
@@ -149,6 +175,9 @@ class TemporadaController extends Controller
                 'modulo' => 'Temporada',
                 'temporada_id' => $temporada->id,
                 'nombre' => $temporada->nombre,
+                'tipo' => $temporada->tipo ?? Temporada::TIPO_LIGA,
+                'tipo_detalle' => $temporada->tipo_detalle,
+                'etiqueta_tipo' => $temporada->etiquetaTipo(),
                 'fecha_inicio' => $temporada->fecha_inicio,
                 'fecha_fin' => $temporada->fecha_fin,
                 'estado' => $temporada->estado,
@@ -197,7 +226,7 @@ class TemporadaController extends Controller
     }
 
     /**
-     * Actualizar una temporada.
+     * Actualizar una temporada o torneo especial.
      */
     public function update(
         Request $request,
@@ -205,7 +234,15 @@ class TemporadaController extends Controller
     ): RedirectResponse {
         Gate::authorize('update', $temporada);
 
-        $datos = $request->validate($this->reglasTemporada());
+        $datos = $request->validate($this->reglasTemporada(), $this->mensajesTemporada());
+
+        if (array_key_exists('tipo', $datos) && is_string($datos['tipo'])) {
+            $datos['tipo_detalle'] = $datos['tipo'] === Temporada::TIPO_ESPECIAL && filled($datos['tipo_detalle'] ?? null)
+                ? trim((string) $datos['tipo_detalle'])
+                : null;
+        } else {
+            unset($datos['tipo'], $datos['tipo_detalle']);
+        }
 
         $temporada->update($datos);
 
@@ -354,13 +391,43 @@ class TemporadaController extends Controller
 
     /**
      * Reglas de validación compartidas.
+     *
+     * @return array<string, mixed>
      */
     private function reglasTemporada(): array
     {
         return [
-            'nombre' => 'required|string|max:255',
-            'fecha_inicio' => 'required|date',
-            'fecha_fin' => 'required|date|after:fecha_inicio',
+            'nombre' => ['required', 'string', 'max:255'],
+            'tipo' => ['nullable', 'string', Rule::in(array_keys(Temporada::TIPOS))],
+            'tipo_detalle' => ['nullable', 'string', 'max:100'],
+            'fecha_inicio' => ['required', 'date'],
+            'fecha_fin' => ['required', 'date', 'after:fecha_inicio'],
+        ];
+    }
+
+    /**
+     * Mensajes de validación en español.
+     *
+     * @return array<string, string>
+     */
+    private function mensajesTemporada(): array
+    {
+        return [
+            'nombre.required' => 'El nombre del torneo o temporada es obligatorio.',
+            'nombre.string' => 'El nombre del torneo debe ser un texto válido.',
+            'tipo.string' => 'El tipo de torneo debe ser un texto válido.',
+            'tipo.in' => 'El tipo de torneo debe ser Liga, Copa o Especial.',
+            'tipo_detalle.string' => 'La modalidad del torneo especial debe ser un texto válido.',
+            'tipo_detalle.max' => 'La modalidad del torneo especial no debe exceder 100 caracteres.',
+            'fecha_inicio.required' => 'La fecha de inicio es obligatoria.',
+            'fecha_inicio.date' => 'La fecha de inicio no es válida.',
+            'fecha_fin.required' => 'La fecha de fin es obligatoria.',
+            'fecha_fin.date' => 'La fecha de fin no es válida.',
+            'fecha_fin.after' => 'La fecha de fin debe ser posterior a la fecha de inicio.',
+            'convocatoria_pdf.required' => 'La convocatoria oficial en PDF es obligatoria.',
+            'convocatoria_pdf.mimes' => 'La convocatoria debe ser un archivo PDF.',
+            'motivo.required' => 'El motivo del registro es obligatorio.',
+            'motivo.string' => 'El motivo del registro debe ser un texto válido.',
         ];
     }
 }

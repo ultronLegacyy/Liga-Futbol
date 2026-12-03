@@ -69,7 +69,7 @@
     <h1 class="display">Resultados y tablas</h1>
     <span class="linea" aria-hidden="true"></span>
     @if ($grupo)
-        <p class="periodo">{{ $grupo->categoria?->nombre }}{{ $grupo->categoria?->rama ? ' ('.$grupo->categoria->rama.')' : '' }} · {{ $grupo->nombre }}{{ $grupo->temporada ? ' · '.$grupo->temporada->nombre : '' }}</p>
+        <p class="periodo">{{ $grupo->categoria?->nombre }}{{ $grupo->categoria?->rama ? ' ('.$grupo->categoria->rama.')' : '' }} · {{ $grupo->nombre }}{{ $grupo->temporada ? ' · '.$grupo->temporada->nombre.($grupo->temporada->esEspecial() ? ' ('.$grupo->temporada->etiquetaTipo().')' : '') : '' }}</p>
     @else
         <p class="periodo">Aún no hay resultados oficiales publicados.</p>
     @endif
@@ -80,7 +80,7 @@
                 @foreach ($grupos as $opcion)
                     <li>
                         <a href="{{ route('portal.resultados', ['grupo' => $opcion->id]) }}" @if ($grupo && $opcion->id === $grupo->id) aria-current="page" @endif>
-                            {{ $opcion->categoria?->nombre }} · {{ $opcion->nombre }}
+                            {{ $opcion->categoria?->nombre }} · {{ $opcion->nombre }}{{ $opcion->temporada?->esEspecial() ? ' · '.$opcion->temporada->etiquetaTipo() : '' }}
                         </a>
                     </li>
                 @endforeach

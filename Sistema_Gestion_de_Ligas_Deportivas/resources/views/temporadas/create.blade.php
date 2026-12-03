@@ -52,6 +52,50 @@
             @enderror
         </div>
 
+        @php
+            $tipoSeleccionado = old('tipo', request()->query('tipo', \App\Models\Temporada::TIPO_LIGA));
+            if (! array_key_exists($tipoSeleccionado, \App\Models\Temporada::TIPOS)) {
+                $tipoSeleccionado = \App\Models\Temporada::TIPO_LIGA;
+            }
+        @endphp
+        <div class="grid grid-cols-1 gap-5 sm:grid-cols-2">
+            <div>
+                <label for="tipo" class="mb-1 block text-sm font-medium text-gray-200">
+                    Tipo de torneo <span class="text-red-400">*</span>
+                </label>
+                <select id="tipo" name="tipo" required
+                        @error('tipo') aria-invalid="true" aria-describedby="tipo-error" @enderror
+                        class="w-full rounded-lg border border-gray-600 bg-gray-900 px-3 py-3 text-white focus:border-green-500 focus:outline-none focus:ring-2 focus:ring-green-500/40">
+                    @foreach (\App\Models\Temporada::TIPOS as $valor => $etiqueta)
+                        <option value="{{ $valor }}" @selected($tipoSeleccionado === $valor)>{{ $etiqueta }}</option>
+                    @endforeach
+                </select>
+                <p class="mt-1 text-xs text-gray-400">
+                    Cada torneo especial (Copa, de verano, etc.) cuenta con su propio calendario y tabla independientes del torneo de liga.
+                </p>
+                @error('tipo')
+                    <p id="tipo-error" class="mt-1 text-sm text-red-400">{{ $message }}</p>
+                @enderror
+            </div>
+
+            <div>
+                <label for="tipo_detalle" class="mb-1 block text-sm font-medium text-gray-200">
+                    Modalidad / torneo especial (opcional)
+                </label>
+                <input type="text" id="tipo_detalle" name="tipo_detalle"
+                       value="{{ old('tipo_detalle') }}" maxlength="100"
+                       placeholder="Ej. Torneo de Verano, Relámpago"
+                       @error('tipo_detalle') aria-invalid="true" aria-describedby="tipo-detalle-error" @enderror
+                       class="w-full rounded-lg border border-gray-600 bg-gray-900 px-4 py-3 text-white placeholder-gray-500 focus:border-green-500 focus:outline-none focus:ring-2 focus:ring-green-500/40">
+                <p class="mt-1 text-xs text-gray-400">
+                    Aplica cuando seleccionas Torneo Especial para identificar su edición.
+                </p>
+                @error('tipo_detalle')
+                    <p id="tipo-detalle-error" class="mt-1 text-sm text-red-400">{{ $message }}</p>
+                @enderror
+            </div>
+        </div>
+
         <div class="grid grid-cols-1 gap-5 sm:grid-cols-2">
             <div>
                 <label for="fecha_inicio" class="mb-1 block text-sm font-medium text-gray-200">
