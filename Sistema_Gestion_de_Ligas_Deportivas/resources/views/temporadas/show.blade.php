@@ -196,6 +196,16 @@
                 </a>
             @endcan
 
+            {{-- HU-059 --}}
+            @can('view', $temporada)
+                <a
+                    href="{{ route('temporadas.cierre', $temporada) }}"
+                    class="inline-flex items-center px-4 py-2 bg-gray-700 text-white text-sm font-medium rounded-lg hover:bg-gray-600 transition"
+                >
+                    {{ $temporada->estado === 'cerrada' ? 'Informe final' : 'Cierre de temporada' }}
+                </a>
+            @endcan
+
             @can('programarMasivo', $temporada)
                 <form action="{{ route('temporadas.asignar-horarios-masivo', $temporada) }}" method="POST" class="inline-flex items-center gap-2">
                     @csrf
