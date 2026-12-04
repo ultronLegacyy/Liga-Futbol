@@ -21,10 +21,30 @@ class TemporadaFactory extends Factory
         return [
             'liga_id' => fn () => $this->ligaExistente(),
             'nombre' => 'Temporada '.fake()->numerify('20##-####'),
+            'tipo' => Temporada::TIPO_LIGA,
+            'tipo_detalle' => null,
             'fecha_inicio' => $inicio->format('Y-m-d'),
             'fecha_fin' => (clone $inicio)->modify('+6 months')->format('Y-m-d'),
             'estado' => 'borrador',
         ];
+    }
+
+    // Torneo de Copa independiente (HU-061 / RF-11.7)
+    public function copa(): static
+    {
+        return $this->state(fn () => [
+            'tipo' => Temporada::TIPO_COPA,
+            'tipo_detalle' => null,
+        ]);
+    }
+
+    // Torneo especial (ej. de verano o relámpago) independiente (HU-061 / RF-11.7)
+    public function especial(?string $detalle = 'Torneo de Verano'): static
+    {
+        return $this->state(fn () => [
+            'tipo' => Temporada::TIPO_ESPECIAL,
+            'tipo_detalle' => $detalle,
+        ]);
     }
 
     // Temporada en curso, modificable por usuarios con permiso
