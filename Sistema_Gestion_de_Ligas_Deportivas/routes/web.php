@@ -201,6 +201,10 @@ Route::middleware(['auth'])->group(function () {
         Route::post('/grupos/{grupo}/ascenso-descenso', [PropuestaAscensoDescensoController::class, 'store'])
             ->whereNumber('grupo')
             ->name('grupos.ascenso-descenso.store');
+        // Validación manual de los casos que la regla no resuelve sola (HU-058, RF-11.4)
+        Route::post('/grupos/{grupo}/ascenso-descenso/validar', [PropuestaAscensoDescensoController::class, 'validar'])
+            ->whereNumber('grupo')
+            ->name('grupos.ascenso-descenso.validar');
         // Rondas de la liguilla: avances, eliminaciones, campeón y subcampeón (HU-056, RF-11.2)
         Route::post('/grupos/{grupo}/liguilla/rondas', [LiguillaController::class, 'crearRonda'])
             ->whereNumber('grupo')

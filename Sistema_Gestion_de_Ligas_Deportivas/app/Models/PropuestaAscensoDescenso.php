@@ -21,6 +21,10 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property int $regla_version
  * @property array<string, int> $reglas_ascenso_descenso
  * @property int|null $generada_por_id
+ * @property string|null $caso
+ * @property string|null $motivo_validacion
+ * @property int|null $validada_por_id
+ * @property int|null $validada_desde_version
  */
 class PropuestaAscensoDescenso extends Model
 {
@@ -29,6 +33,9 @@ class PropuestaAscensoDescenso extends Model
     public const ASCIENDE = 'asciende';
 
     public const DESCIENDE = 'desciende';
+
+    // HU-058: la regla no lo resolvió sola (empate en el corte); espera la validación de una persona
+    public const POR_VALIDAR = 'por_validar';
 
     protected $table = 'propuestas_ascenso_descenso';
 
@@ -43,6 +50,10 @@ class PropuestaAscensoDescenso extends Model
         'regla_version',
         'reglas_ascenso_descenso',
         'generada_por_id',
+        'caso',
+        'motivo_validacion',
+        'validada_por_id',
+        'validada_desde_version',
     ];
 
     /**
@@ -56,6 +67,7 @@ class PropuestaAscensoDescenso extends Model
             'puntos' => 'integer',
             'regla_version' => 'integer',
             'reglas_ascenso_descenso' => 'array',
+            'validada_desde_version' => 'integer',
         ];
     }
 
@@ -75,5 +87,11 @@ class PropuestaAscensoDescenso extends Model
     public function generadaPor(): BelongsTo
     {
         return $this->belongsTo(User::class, 'generada_por_id');
+    }
+
+    /** @return BelongsTo<User, $this> */
+    public function validadaPor(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'validada_por_id');
     }
 }
