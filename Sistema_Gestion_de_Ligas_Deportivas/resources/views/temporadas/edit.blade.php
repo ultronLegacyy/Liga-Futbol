@@ -70,6 +70,11 @@
                         <option value="{{ $valor }}" @selected($tipoActual === $valor)>{{ $etiqueta }}</option>
                     @endforeach
                 </select>
+                @if ($tieneJornadas ?? false)
+                    <p class="mt-1 text-xs text-amber-300">
+                        Este torneo ya tiene jornadas registradas, por lo que no es posible cambiar su tipo.
+                    </p>
+                @endif
                 @error('tipo')
                     <p id="tipo-error" class="mt-1 text-sm text-red-400">{{ $message }}</p>
                 @enderror

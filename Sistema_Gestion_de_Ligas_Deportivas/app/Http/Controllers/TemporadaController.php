@@ -215,7 +215,9 @@ class TemporadaController extends Controller
     {
         Gate::authorize('update', $temporada);
 
-        return view('temporadas.edit', compact('temporada'));
+        $tieneJornadas = $temporada->grupos()->whereHas('jornadas')->exists();
+
+        return view('temporadas.edit', compact('temporada', 'tieneJornadas'));
     }
 
     /**

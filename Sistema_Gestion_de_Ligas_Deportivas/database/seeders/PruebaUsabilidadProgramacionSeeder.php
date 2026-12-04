@@ -74,6 +74,8 @@ class PruebaUsabilidadProgramacionSeeder extends Seeder
             $temporada = Temporada::query()->create([
                 'liga_id' => (int) $ligaId,
                 'nombre' => self::NOMBRE_TEMPORADA,
+                'tipo' => Temporada::TIPO_LIGA,
+                'tipo_detalle' => null,
                 'fecha_inicio' => '2026-10-01',
                 'fecha_fin' => '2027-06-30',
                 'estado' => 'activa',

@@ -235,6 +235,21 @@ class TorneosEspecialesTest extends TestCase
         $especial->refresh();
         $this->assertSame(Temporada::TIPO_COPA, $especial->tipo);
         $this->assertNull($especial->tipo_detalle);
+
+        // Arreglos en edición y redirección a edit nunca provocan 500 en old()
+        $this->actingAs($admin)
+            ->from(route('temporadas.edit', $especial))
+            ->followingRedirects()
+            ->put(route('temporadas.update', $especial), [
+                'nombre' => ['Nombre Arreglo'],
+                'tipo' => ['copa'],
+                'tipo_detalle' => ['detalle'],
+                'fecha_inicio' => ['01/12/2027'],
+                'fecha_fin' => ['01/20/2027'],
+            ])
+            ->assertOk()
+            ->assertSee('No se pudieron guardar los cambios.')
+            ->assertSee('El nombre del torneo debe ser un texto válido.');
     }
 
     public function test_torneo_de_copa_y_especial_tienen_calendario_tabla_y_liguilla_independientes_de_liga(): void
