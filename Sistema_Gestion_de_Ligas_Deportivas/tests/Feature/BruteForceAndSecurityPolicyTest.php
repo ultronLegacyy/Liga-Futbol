@@ -630,43 +630,25 @@ class BruteForceAndSecurityPolicyTest extends TestCase
     }
 
     /**
-     * Integración en formulario de registro (/register):
-     * Valida longitud mínima de 15 caracteres y rechazo de contraseñas comprometidas.
+     * Sin registro público (decisión de Daniel, Sprint 8): las cuentas las crea el Administrador General (HU-071).
+     * Un POST directo a /register ya no crea cuentas, ni siquiera con una contraseña que cumple RNF-26.
+     * La regla RNF-26 se sigue probando en test_rnf26_rechaza_contrasenas_comprometidas_offline, RecuperacionContrasenaTest y UsuariosVistasTest.
      */
-    public function test_registro_aplica_regla_rnf26_y_rechaza_contrasenas_invalidas(): void
+    public function test_el_registro_publico_ya_no_crea_cuentas(): void
     {
-        // 1. Menos de 15 caracteres
-        $respCorta = $this->post('/register', [
-            'name' => 'Nuevo Usuario',
-            'email' => 'nuevo1@liga.com',
-            'password' => 'Corta1234!',
-            'password_confirmation' => 'Corta1234!',
-        ]);
-        $respCorta->assertSessionHasErrors(['password']);
-
-        // 2. Contraseña comprometida en diccionario
-        $respComprometida = $this->post('/register', [
-            'name' => 'Nuevo Usuario',
-            'email' => 'nuevo2@liga.com',
-            'password' => 'supersecretpassword',
-            'password_confirmation' => 'supersecretpassword',
-        ]);
-        $respComprometida->assertSessionHasErrors(['password']);
-
-        // 3. Contraseña válida de 15+ caracteres
-        $respValida = $this->post('/register', [
+        $this->get('/register')->assertNotFound();
+        $this->post('/register', [
             'name' => 'Usuario Registrado',
             'email' => 'registrado@liga.com',
             'password' => 'ContrasenaSeguraValida2026!',
             'password_confirmation' => 'ContrasenaSeguraValida2026!',
-        ]);
-        $respValida->assertRedirect(config('fortify.home'));
+        ])->assertNotFound();
 
-        $usuario = User::where('email', 'registrado@liga.com')->first();
-        $this->assertNotNull($usuario);
+        $this->assertNull(User::where('email', 'registrado@liga.com')->first());
+        $this->assertGuest();
 
-        // Verificación de almacenamiento conforme a RNF-26 (Argon2id o bcrypt costo >= 12)
-        $hashInfo = password_get_info($usuario->password);
+        // Almacenamiento conforme a RNF-26 (Argon2id o bcrypt costo >= 12) con el hasher de la aplicación
+        $hashInfo = password_get_info(Hash::make('ContrasenaSeguraValida2026!'));
         $supportsArgon = defined('PASSWORD_ARGON2ID') && in_array(PASSWORD_ARGON2ID, password_algos());
         if ($supportsArgon) {
             $this->assertSame('argon2id', $hashInfo['algoName']);
