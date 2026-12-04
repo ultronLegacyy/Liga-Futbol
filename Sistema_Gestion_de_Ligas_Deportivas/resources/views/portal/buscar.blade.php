@@ -139,7 +139,13 @@
                                 @if ($partido->cancha) · {{ $partido->cancha->nombre }}@endif
                             </p>
                             <p class="secundario">
-                                @if ($categoria){{ $categoria->nombre }} ({{ $categoria->rama }}) · @endif Jornada {{ $partido->jornada?->numero_jornada }} · {{ $oficial ? 'Resultado oficial' : 'Programado' }}
+                                @if ($partido->jornada?->grupo?->temporada?->esEspecial())
+                                    {{ $partido->jornada->grupo->temporada->etiquetaTipo() }} ·
+                                @endif
+                                @if ($categoria)
+                                    {{ $categoria->nombre }} ({{ $categoria->rama }}) ·
+                                @endif
+                                Jornada {{ $partido->jornada?->numero_jornada }} · {{ $oficial ? 'Resultado oficial' : 'Programado' }}
                             </p>
                         </li>
                     @endforeach

@@ -13,6 +13,7 @@ use App\Models\Partido;
 use App\Models\TablaPosicion;
 use App\Models\Temporada;
 use App\Models\User;
+use App\Services\DifusionService;
 use App\Services\GeneradorEnfrentamientosService;
 use App\Services\TablaPosicionesService;
 use App\Services\ValidacionResultadoService;
@@ -134,18 +135,34 @@ class TorneosEspecialesTest extends TestCase
             ])
             ->assertSessionHasErrors('tipo');
 
-        // Arreglos en campos de texto producen error de validación, nunca 500
+        // Arreglos en campos de texto y fechas producen error de validación, nunca 500
         $this->actingAs($admin)
             ->post(route('temporadas.store'), [
                 'nombre' => 'Torneo Payload Arreglo',
                 'tipo' => ['copa'],
                 'tipo_detalle' => ['verano'],
-                'fecha_inicio' => '2026-07-01',
-                'fecha_fin' => '2026-09-30',
+                'fecha_inicio' => ['2026-07-01'],
+                'fecha_fin' => ['2026-09-30'],
                 'convocatoria_pdf' => UploadedFile::fake()->create('conv.pdf', 80, 'application/pdf'),
                 'motivo' => 'Prueba contra arreglos.',
             ])
-            ->assertSessionHasErrors(['tipo', 'tipo_detalle']);
+            ->assertSessionHasErrors(['tipo', 'tipo_detalle', 'fecha_inicio', 'fecha_fin']);
+
+        // Presidente también puede registrar Torneos Especiales (criterio HU-055 / HU-061)
+        $presidente = $this->crearUsuarioConRol('Presidente', 'presidente.val.torneos@ligafutbol.com', 'Presidente');
+        $this->actingAs($presidente)
+            ->post(route('temporadas.store'), [
+                'nombre' => 'Torneo Verano Presidente 2026',
+                'tipo' => Temporada::TIPO_ESPECIAL,
+                'tipo_detalle' => 'Verano',
+                'fecha_inicio' => '2026-06-15',
+                'fecha_fin' => '2026-08-30',
+                'convocatoria_pdf' => UploadedFile::fake()->create('conv-pres.pdf', 80, 'application/pdf'),
+                'motivo' => 'Registro de torneo especial por Presidencia.',
+            ])
+            ->assertRedirect()
+            ->assertSessionHasNoErrors();
+        $this->assertTrue(Temporada::query()->where('nombre', 'Torneo Verano Presidente 2026')->where('tipo', Temporada::TIPO_ESPECIAL)->exists());
 
         $especial = Temporada::factory()->activa()->especial('Edición Verano')->create(['nombre' => 'Especial Edit']);
 
@@ -298,12 +315,36 @@ class TorneosEspecialesTest extends TestCase
         $this->assertSame(9, $liderCopa->puntos);
         $this->assertSame(8, $liderCopa->gf);
 
-        // 5. En el portal público, Copa muestra su etiqueta propia y sus estadísticas no se mezclan con Liga
+        // 5. En el portal público y Difusión, Copa muestra su etiqueta propia y sus estadísticas no se mezclan con Liga
         $this->get(route('portal.resultados', ['grupo' => $grupoCopa->id]))
             ->assertOk()
             ->assertSee('Copa Morelia 2026')
             ->assertSee('Torneo de Copa')
             ->assertSee('Águilas');
+
+        // Publicar Jornada 1 de Copa para comprobar diferenciación en /programacion, /buscar y portada (/)
+        $jornadaCopa1 = Jornada::query()->where('grupo_id', $grupoCopa->id)->where('numero_jornada', 1)->firstOrFail();
+        $jornadaCopa1->update(['estado' => Jornada::ESTADO_PUBLICADA]);
+        Partido::query()->where('jornada_id', $jornadaCopa1->id)->update(['fecha_partido' => '2026-09-09', 'hora_partido' => '11:00:00', 'estado' => 'programado']);
+
+        $this->get(route('portal.programacion', ['semana' => '2026-09-07']))
+            ->assertOk()
+            ->assertSee('Torneo de Copa')
+            ->assertSee('Copa Morelia 2026');
+
+        $this->get(route('portal.buscar', ['equipo' => 'Águilas']))
+            ->assertOk()
+            ->assertSee('Torneo de Copa');
+
+        $documentoTablaCopa = app(DifusionService::class)->tabla($grupoCopa);
+        $this->assertStringContainsString('Torneo de Copa', $documentoTablaCopa['subtitulo']);
+
+        // 5b. Programador de Partidos puede acceder y generar rol en el grupo del Torneo de Copa igual que en Liga
+        $programador = $this->crearUsuarioConRol('Programador de Partidos', 'programador.copa@ligafutbol.com', 'Consultor');
+        $this->actingAs($programador)
+            ->get(route('grupos.generar-rol', $grupoCopa))
+            ->assertOk()
+            ->assertSee('Grupo Único Copa');
 
         // 6. Copa puede generar su propia fase final / llaves de liguilla sin tocar la temporada de Liga
         $this->actingAs($presidente)

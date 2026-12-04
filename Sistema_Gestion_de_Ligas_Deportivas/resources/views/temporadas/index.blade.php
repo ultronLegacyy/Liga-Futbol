@@ -104,7 +104,7 @@
                 @empty
                     <tr>
                         <td colspan="7" class="px-4 py-8 text-center text-gray-400">
-                            No hay temporadas registradas actualmente.
+                            {{ ($tipoFiltro ?? '') !== '' ? 'No hay torneos registrados para el filtro seleccionado.' : 'No hay temporadas registradas actualmente.' }}
                         </td>
                     </tr>
                 @endforelse

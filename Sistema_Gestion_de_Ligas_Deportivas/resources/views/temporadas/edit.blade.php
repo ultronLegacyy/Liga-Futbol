@@ -78,7 +78,10 @@
                        value="{{ old('tipo_detalle', $temporada->tipo_detalle) }}" maxlength="100"
                        placeholder="Ej. Torneo de Verano, Relámpago"
                        @error('tipo_detalle') aria-invalid="true" aria-describedby="tipo-detalle-error" @enderror
-                       class="w-full rounded-lg border border-gray-600 bg-gray-900 px-4 py-3 text-white placeholder-gray-500 focus:border-green-500 focus:outline-none focus:ring-2 focus:ring-green-500/40">
+                       class="w-full rounded-lg border border-gray-600 bg-gray-900 px-4 py-3 text-white placeholder-gray-500 focus:border-green-500 focus:outline-none focus:ring-2 focus:ring-green-500/40 disabled:cursor-not-allowed disabled:opacity-50">
+                <p id="tipo-detalle-ayuda" class="mt-1 text-xs text-gray-400">
+                    Aplica únicamente cuando el tipo es Torneo Especial.
+                </p>
                 @error('tipo_detalle')
                     <p id="tipo-detalle-error" class="mt-1 text-sm text-red-400">{{ $message }}</p>
                 @enderror
@@ -127,4 +130,22 @@
         </div>
     </form>
 </div>
+<script>
+    (function () {
+        const tipo = document.getElementById('tipo');
+        const detalle = document.getElementById('tipo_detalle');
+        if (!tipo || !detalle) return;
+
+        function syncDetalle() {
+            const esEspecial = tipo.value === 'especial';
+            detalle.disabled = !esEspecial;
+            if (!esEspecial) {
+                detalle.value = '';
+            }
+        }
+
+        tipo.addEventListener('change', syncDetalle);
+        syncDetalle();
+    })();
+</script>
 @endsection

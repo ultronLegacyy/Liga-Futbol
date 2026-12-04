@@ -397,11 +397,11 @@ class TemporadaController extends Controller
     private function reglasTemporada(): array
     {
         return [
-            'nombre' => ['required', 'string', 'max:255'],
-            'tipo' => ['nullable', 'string', Rule::in(array_keys(Temporada::TIPOS))],
-            'tipo_detalle' => ['nullable', 'string', 'max:100'],
-            'fecha_inicio' => ['required', 'date'],
-            'fecha_fin' => ['required', 'date', 'after:fecha_inicio'],
+            'nombre' => ['bail', 'required', 'string', 'max:255'],
+            'tipo' => ['bail', 'nullable', 'string', Rule::in(array_keys(Temporada::TIPOS))],
+            'tipo_detalle' => ['bail', 'nullable', 'string', 'max:100'],
+            'fecha_inicio' => ['bail', 'required', 'string', 'date'],
+            'fecha_fin' => ['bail', 'required', 'string', 'date', 'after:fecha_inicio'],
         ];
     }
 
@@ -420,8 +420,10 @@ class TemporadaController extends Controller
             'tipo_detalle.string' => 'La modalidad del torneo especial debe ser un texto válido.',
             'tipo_detalle.max' => 'La modalidad del torneo especial no debe exceder 100 caracteres.',
             'fecha_inicio.required' => 'La fecha de inicio es obligatoria.',
+            'fecha_inicio.string' => 'La fecha de inicio debe ser un texto válido.',
             'fecha_inicio.date' => 'La fecha de inicio no es válida.',
             'fecha_fin.required' => 'La fecha de fin es obligatoria.',
+            'fecha_fin.string' => 'La fecha de fin debe ser un texto válido.',
             'fecha_fin.date' => 'La fecha de fin no es válida.',
             'fecha_fin.after' => 'La fecha de fin debe ser posterior a la fecha de inicio.',
             'convocatoria_pdf.required' => 'La convocatoria oficial en PDF es obligatoria.',

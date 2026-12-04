@@ -129,7 +129,8 @@ class DifusionService
      */
     public function tabla(Grupo $grupo): array
     {
-        $grupo->loadMissing('categoria:id,nombre');
+        $grupo->loadMissing(['categoria:id,nombre', 'temporada:id,nombre,tipo,tipo_detalle']);
+        $prefijoTorneo = $grupo->temporada?->esEspecial() ? $grupo->temporada->etiquetaTipo().' · ' : '';
         $filas = $this->resultados->tabla($grupo)
             ->map(fn (TablaPosicion $fila): array => [
                 (string) $fila->posicion,
@@ -149,7 +150,7 @@ class DifusionService
         return [
             'tipo' => 'tabla',
             'titulo' => 'Tabla de posiciones',
-            'subtitulo' => trim(($grupo->categoria->nombre ?? '').' · '.$grupo->nombre, ' ·').' · al '.$this->fecha($this->hoy(), 'j \d\e F \d\e Y'),
+            'subtitulo' => $prefijoTorneo.trim(($grupo->categoria->nombre ?? '').' · '.$grupo->nombre, ' ·').' · al '.$this->fecha($this->hoy(), 'j \d\e F \d\e Y'),
             'secciones' => $filas === [] ? [] : [[
                 'titulo' => $grupo->categoria->nombre ?? $grupo->nombre,
                 'columnas' => [
