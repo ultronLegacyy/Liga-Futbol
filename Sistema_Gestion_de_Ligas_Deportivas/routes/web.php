@@ -10,6 +10,7 @@ use App\Http\Controllers\CedulaController;
 use App\Http\Controllers\AudienciaDisciplinariaController;
 use App\Http\Controllers\BoletinCastigadosController;
 use App\Http\Controllers\CedulaFisicaController;
+use App\Http\Controllers\CierreTemporadaController;
 use App\Http\Controllers\DifusionController;
 use App\Http\Controllers\DocumentoOficialController;
 use App\Http\Controllers\CierreCedulaController;
@@ -130,6 +131,17 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/temporadas/{temporada}/convocatoria', [TemporadaController::class, 'convocatoria'])
             ->name('temporadas.convocatoria');
 
+        // Informe final y cierre de la temporada (HU-059, RF-11.5)
+        Route::get('/temporadas/{temporada}/cierre', [CierreTemporadaController::class, 'show'])
+            ->whereNumber('temporada')
+            ->name('temporadas.cierre');
+        Route::post('/temporadas/{temporada}/cierre', [CierreTemporadaController::class, 'store'])
+            ->whereNumber('temporada')
+            ->name('temporadas.cierre.store');
+        Route::get('/temporadas/{temporada}/informe-final', [CierreTemporadaController::class, 'pdf'])
+            ->whereNumber('temporada')
+            ->name('temporadas.informe-final');
+
         // Campeón de goleo de cada categoría de la temporada (HU-060 CA3, RF-11.6)
         Route::get('/temporadas/{temporada}/goleo', [GoleoTemporadaController::class, 'show'])
             ->whereNumber('temporada')
@@ -201,6 +213,10 @@ Route::middleware(['auth'])->group(function () {
         Route::post('/grupos/{grupo}/ascenso-descenso', [PropuestaAscensoDescensoController::class, 'store'])
             ->whereNumber('grupo')
             ->name('grupos.ascenso-descenso.store');
+        // Validación manual de los casos que la regla no resuelve sola (HU-058, RF-11.4)
+        Route::post('/grupos/{grupo}/ascenso-descenso/validar', [PropuestaAscensoDescensoController::class, 'validar'])
+            ->whereNumber('grupo')
+            ->name('grupos.ascenso-descenso.validar');
         // Rondas de la liguilla: avances, eliminaciones, campeón y subcampeón (HU-056, RF-11.2)
         Route::post('/grupos/{grupo}/liguilla/rondas', [LiguillaController::class, 'crearRonda'])
             ->whereNumber('grupo')

@@ -98,7 +98,8 @@ class PropuestaAscensoDescensoTest extends TestCase
         $this->resultado($empatado, 1, $o['E'], 0, 0, $o['F']);
         $this->resultado($empatado, 2, $o['F'], 0, 0, $o['G']);
         $this->resultado($empatado, 3, $o['E'], 0, 0, $o['G']);
-        $this->actingAs($presidente)->get(route('grupos.ascenso-descenso', $empatado))->assertSee('Empate en el corte de ascenso: E, F, G comparten el 1.° lugar');
+        // Con 3 equipos, 1 sube y 1 baja: el mismo empate decide los dos cortes y no se propone (HU-058 no lo cubre)
+        $this->actingAs($presidente)->get(route('grupos.ascenso-descenso', $empatado))->assertSee('El mismo empate cae en el corte de ascenso y en el de descenso: E, F, G comparten el 1.° lugar');
         $this->actingAs($presidente)->post(route('grupos.ascenso-descenso.store', $empatado))->assertSessionHasErrors('propuesta');
 
         $this->reglasConAscensos(3, 2, version: 2);
@@ -146,7 +147,7 @@ class PropuestaAscensoDescensoTest extends TestCase
         $this->assertSame(0, PropuestaAscensoDescenso::query()->where('grupo_id', $grupo->id)->count());
     }
 
-    // Revisión: un empate en el corte de descenso tampoco se decide por el nombre
+    // Revisión: un empate en el corte de descenso no se decide por el nombre; desde HU-058 queda por validar
     public function test_empate_en_el_corte_de_descenso(): void
     {
         [$grupo, $e] = $this->grupoConEquipos(['A', 'B', 'C', 'D']);
@@ -160,9 +161,15 @@ class PropuestaAscensoDescensoTest extends TestCase
 
         $this->actingAs($presidente)
             ->get(route('grupos.ascenso-descenso', $grupo))
-            ->assertSee('Empate en el corte de descenso: B, C, D comparten el 2.° lugar');
-        $this->actingAs($presidente)->post(route('grupos.ascenso-descenso.store', $grupo))->assertSessionHasErrors('propuesta');
-        $this->assertSame(0, PropuestaAscensoDescenso::query()->where('grupo_id', $grupo->id)->count());
+            ->assertSee('Por validar (descenso): empate en el corte')
+            ->assertSee('B, C, D comparten el 2.° lugar');
+        $this->actingAs($presidente)->post(route('grupos.ascenso-descenso.store', $grupo))->assertSessionHasNoErrors();
+
+        $this->assertSame(
+            [['A', 'asciende'], ['B', 'por_validar'], ['C', 'por_validar'], ['D', 'por_validar']],
+            PropuestaAscensoDescenso::query()->where('grupo_id', $grupo->id)->with('equipo:id,nombre')->orderBy('equipo_id')->get()
+                ->map(fn (PropuestaAscensoDescenso $fila) => [(string) $fila->equipo?->nombre, $fila->movimiento])->all(),
+        );
     }
 
     // Revisión: el grupo se bloquea al generar (dos clics no dan la misma versión) y queda en la auditoría con su motivo
