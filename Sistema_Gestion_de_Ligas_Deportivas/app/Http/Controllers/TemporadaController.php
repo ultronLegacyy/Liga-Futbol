@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\StoreTemporadaRequest;
+use App\Http\Requests\UpdateTemporadaRequest;
 use App\Models\AuditoriaLog;
 use App\Models\Convocatoria;
 use App\Models\Temporada;
@@ -15,7 +17,6 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
-use Illuminate\Validation\Rule;
 use RuntimeException;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use Throwable;
@@ -76,17 +77,9 @@ class TemporadaController extends Controller
     /**
      * Crear una temporada o torneo especial (Liga, Copa o Especial) con su convocatoria inicial.
      */
-    public function store(Request $request): RedirectResponse
+    public function store(StoreTemporadaRequest $request): RedirectResponse
     {
-        Gate::authorize('create', Temporada::class);
-
-        $datos = $request->validate(
-            $this->reglasTemporada() + [
-                'convocatoria_pdf' => 'required|mimes:pdf|max:5120',
-                'motivo' => 'required|string|max:1000',
-            ],
-            $this->mensajesTemporada()
-        );
+        $datos = $request->validated();
 
         $tipo = is_string($datos['tipo'] ?? null) ? $datos['tipo'] : Temporada::TIPO_LIGA;
         $tipoDetalle = $tipo === Temporada::TIPO_ESPECIAL && filled($datos['tipo_detalle'] ?? null)
@@ -229,12 +222,10 @@ class TemporadaController extends Controller
      * Actualizar una temporada o torneo especial.
      */
     public function update(
-        Request $request,
+        UpdateTemporadaRequest $request,
         Temporada $temporada
     ): RedirectResponse {
-        Gate::authorize('update', $temporada);
-
-        $datos = $request->validate($this->reglasTemporada(), $this->mensajesTemporada());
+        $datos = $request->validated();
 
         if (array_key_exists('tipo', $datos) && is_string($datos['tipo'])) {
             $datos['tipo_detalle'] = $datos['tipo'] === Temporada::TIPO_ESPECIAL && filled($datos['tipo_detalle'] ?? null)
@@ -387,49 +378,5 @@ class TemporadaController extends Controller
             ],
             'inline'
         );
-    }
-
-    /**
-     * Reglas de validación compartidas.
-     *
-     * @return array<string, mixed>
-     */
-    private function reglasTemporada(): array
-    {
-        return [
-            'nombre' => ['bail', 'required', 'string', 'max:255'],
-            'tipo' => ['bail', 'nullable', 'string', Rule::in(array_keys(Temporada::TIPOS))],
-            'tipo_detalle' => ['bail', 'nullable', 'string', 'max:100'],
-            'fecha_inicio' => ['bail', 'required', 'string', 'date'],
-            'fecha_fin' => ['bail', 'required', 'string', 'date', 'after:fecha_inicio'],
-        ];
-    }
-
-    /**
-     * Mensajes de validación en español.
-     *
-     * @return array<string, string>
-     */
-    private function mensajesTemporada(): array
-    {
-        return [
-            'nombre.required' => 'El nombre del torneo o temporada es obligatorio.',
-            'nombre.string' => 'El nombre del torneo debe ser un texto válido.',
-            'tipo.string' => 'El tipo de torneo debe ser un texto válido.',
-            'tipo.in' => 'El tipo de torneo debe ser Liga, Copa o Especial.',
-            'tipo_detalle.string' => 'La modalidad del torneo especial debe ser un texto válido.',
-            'tipo_detalle.max' => 'La modalidad del torneo especial no debe exceder 100 caracteres.',
-            'fecha_inicio.required' => 'La fecha de inicio es obligatoria.',
-            'fecha_inicio.string' => 'La fecha de inicio debe ser un texto válido.',
-            'fecha_inicio.date' => 'La fecha de inicio no es válida.',
-            'fecha_fin.required' => 'La fecha de fin es obligatoria.',
-            'fecha_fin.string' => 'La fecha de fin debe ser un texto válido.',
-            'fecha_fin.date' => 'La fecha de fin no es válida.',
-            'fecha_fin.after' => 'La fecha de fin debe ser posterior a la fecha de inicio.',
-            'convocatoria_pdf.required' => 'La convocatoria oficial en PDF es obligatoria.',
-            'convocatoria_pdf.mimes' => 'La convocatoria debe ser un archivo PDF.',
-            'motivo.required' => 'El motivo del registro es obligatorio.',
-            'motivo.string' => 'El motivo del registro debe ser un texto válido.',
-        ];
     }
 }

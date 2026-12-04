@@ -4,17 +4,17 @@ Guion para validar en vivo que un **Programador de Partidos** sin entrenamiento 
 
 ## 1. Preparación del entorno antes de empezar
 
-1. Restaura la base de pruebas y carga los datos de usabilidad de programación:
+1. En un **entorno exclusivo de pruebas** (⚠️ advertencia: `migrate:fresh --seed` borra toda la base de datos actual), restaura la base de pruebas y carga los datos de usabilidad de programación:
    ```bash
    php artisan migrate:fresh --seed
    php artisan db:seed --class=PruebaUsabilidadProgramacionSeeder
    ```
-   > `PruebaUsabilidadProgramacionSeeder` es idempotente y crea la temporada activa `Temporada Prueba Usabilidad Programación 2026`, la categoría `Primera Fuerza Usabilidad`, el grupo `Grupo Prueba 10 Equipos` con **10 equipos activos** y **3 canchas disponibles** con capacidad de 4 partidos consecutivos.
+   > `PruebaUsabilidadProgramacionSeeder` es idempotente y crea la temporada activa `Temporada Prueba Usabilidad Programación 2026`, la categoría `Primera Fuerza Usabilidad`, el grupo `Grupo Prueba 10 Equipos` con **10 equipos activos** y **3 canchas disponibles** con capacidad de 4 partidos consecutivos. (Por seguridad, está bloqueado en entorno `production`).
 2. Abre la aplicación en el navegador (por ejemplo `http://127.0.0.1:8000/login`).
 3. Entrega al participante **solo** el instructivo de una página: `docs/programacion/instructivo-programacion-semanal.md` (sin explicaciones verbales previas).
-4. Ten listas las dos credenciales de la prueba:
-   - **Programador de Partidos:** `programador@ligafutbol.com` / `password123`
-   - **Administrador General** (para ejecutar el paso de aprobación cuando la jornada quede en revisión): `admin@ligafutbol.com` / `password123`
+4. Ten listas las dos cuentas sembradas de la prueba (quien conduce la sesión entrega la contraseña en persona al participante, sin dejarla escrita en este guion):
+   - **Programador de Partidos:** `programador@ligafutbol.com`
+   - **Administrador General** (para ejecutar el paso de aprobación cuando la jornada quede en revisión): `admin@ligafutbol.com`
 
 ## 2. Reglas de la sesión
 

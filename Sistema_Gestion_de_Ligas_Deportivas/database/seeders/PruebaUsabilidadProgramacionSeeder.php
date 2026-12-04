@@ -46,6 +46,10 @@ class PruebaUsabilidadProgramacionSeeder extends Seeder
 
     public function run(): void
     {
+        if (app()->environment('production')) {
+            throw new RuntimeException('PruebaUsabilidadProgramacionSeeder no debe ejecutarse en producción.');
+        }
+
         if (Temporada::query()->where('nombre', self::NOMBRE_TEMPORADA)->exists()) {
             return;
         }

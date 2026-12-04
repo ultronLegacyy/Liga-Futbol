@@ -60,12 +60,25 @@ class ProgramacionUsabilidadTest extends TestCase
             ->assertSee('Grupo Prueba 10 Equipos');
     }
 
-    public function test_programador_arma_ajusta_y_publica_jornada_de_10_equipos_en_menos_de_15_minutos(): void
+    public function test_seeder_de_usabilidad_se_bloquea_en_produccion(): void
+    {
+        $entornoOriginal = app()->environment();
+        app()['env'] = 'production';
+
+        try {
+            $this->expectException(\RuntimeException::class);
+            $this->expectExceptionMessage('producción');
+
+            app(PruebaUsabilidadProgramacionSeeder::class)->run();
+        } finally {
+            app()['env'] = $entornoOriginal;
+        }
+    }
+
+    public function test_programador_arma_ajusta_y_publica_flujo_completo_de_10_equipos(): void
     {
         $this->seed(DatabaseSeeder::class);
         $this->seed(PruebaUsabilidadProgramacionSeeder::class);
-
-        $inicio = microtime(true);
 
         $programador = User::query()->where('email', PruebaUsabilidadProgramacionSeeder::CORREO_PROGRAMADOR)->sole();
         $admin = User::query()->where('email', PruebaUsabilidadProgramacionSeeder::CORREO_ADMIN)->sole();
@@ -182,8 +195,5 @@ class ProgramacionUsabilidadTest extends TestCase
         $respuestaPortal->assertOk()
             ->assertSee($partidoA->local->nombre)
             ->assertSee($partidoA->visitante->nombre);
-
-        $duracionSegundos = microtime(true) - $inicio;
-        $this->assertLessThan(900.0, $duracionSegundos, 'El flujo completo de 10 equipos debe completarse en <= 15 minutos.');
     }
 }

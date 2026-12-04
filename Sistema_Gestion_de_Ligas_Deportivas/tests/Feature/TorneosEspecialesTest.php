@@ -54,6 +54,7 @@ class TorneosEspecialesTest extends TestCase
             ->post(route('temporadas.store'), [
                 'nombre' => 'Torneo de Copa 2026',
                 'tipo' => Temporada::TIPO_COPA,
+                'tipo_detalle' => 'Subtítulo residual que no aplica a Copa',
                 'fecha_inicio' => '2026-07-01',
                 'fecha_fin' => '2026-09-30',
                 'convocatoria_pdf' => UploadedFile::fake()->create('convocatoria-copa.pdf', 120, 'application/pdf'),
@@ -72,7 +73,7 @@ class TorneosEspecialesTest extends TestCase
             ->post(route('temporadas.store'), [
                 'nombre' => 'Torneo Relámpago Verano 2026',
                 'tipo' => Temporada::TIPO_ESPECIAL,
-                'tipo_detalle' => 'Torneo de Verano',
+                'tipo_detalle' => '  Torneo de Verano  ',
                 'fecha_inicio' => '2026-06-01',
                 'fecha_fin' => '2026-08-15',
                 'convocatoria_pdf' => UploadedFile::fake()->create('convocatoria-verano.pdf', 120, 'application/pdf'),
@@ -99,6 +100,15 @@ class TorneosEspecialesTest extends TestCase
             ->assertSee('Torneo Relámpago Verano 2026')
             ->assertDontSee('Torneo de Copa 2026');
 
+        $ligaExtra = Temporada::factory()->activa()->create(['nombre' => 'Torneo Regular Filtro Test']);
+        $respuestaEspecialesJson = $this->actingAs($admin)
+            ->getJson(route('temporadas.index', ['tipo' => 'especiales']))
+            ->assertOk();
+        $nombresEspeciales = collect($respuestaEspecialesJson->json('temporadas'))->pluck('nombre')->all();
+        $this->assertContains('Torneo de Copa 2026', $nombresEspeciales);
+        $this->assertContains('Torneo Relámpago Verano 2026', $nombresEspeciales);
+        $this->assertNotContains($ligaExtra->nombre, $nombresEspeciales);
+
         $this->actingAs($admin)
             ->getJson(route('temporadas.show', $verano))
             ->assertOk()
@@ -121,7 +131,30 @@ class TorneosEspecialesTest extends TestCase
                 'convocatoria_pdf' => UploadedFile::fake()->create('conv.pdf', 80, 'application/pdf'),
                 'motivo' => 'Intento sin permisos.',
             ])
-            ->assertForbidden();
+            ->assertForbidden()
+            ->assertSee('No cuenta con privilegios para registrar temporadas o torneos.');
+
+        // Query ?tipo[]=x en create nunca produce 500
+        $this->actingAs($admin)
+            ->get(route('temporadas.create', ['tipo' => ['x']]))
+            ->assertOk();
+
+        // Formato de fecha distinto a AAAA-MM-DD (ej. 01/12/2027) devuelve validación en español, nunca 500
+        $this->actingAs($admin)
+            ->from(route('temporadas.create'))
+            ->post(route('temporadas.store'), [
+                'nombre' => 'Torneo Formato Fecha Inválido',
+                'tipo' => Temporada::TIPO_COPA,
+                'fecha_inicio' => '01/12/2027',
+                'fecha_fin' => '01/20/2027',
+                'convocatoria_pdf' => UploadedFile::fake()->create('conv.pdf', 80, 'application/pdf'),
+                'motivo' => 'Prueba de formato de fecha.',
+            ])
+            ->assertRedirect(route('temporadas.create'))
+            ->assertSessionHasErrors([
+                'fecha_inicio' => 'La fecha de inicio debe tener el formato AAAA-MM-DD.',
+                'fecha_fin' => 'La fecha de fin debe tener el formato AAAA-MM-DD.',
+            ]);
 
         // Tipo inválido rechazado en español
         $this->actingAs($admin)
@@ -135,18 +168,24 @@ class TorneosEspecialesTest extends TestCase
             ])
             ->assertSessionHasErrors('tipo');
 
-        // Arreglos en campos de texto y fechas producen error de validación, nunca 500
+        // Arreglos en campos de texto y fechas producen error de validación y al seguir la redirección a create nunca dan 500
         $this->actingAs($admin)
+            ->from(route('temporadas.create'))
+            ->followingRedirects()
             ->post(route('temporadas.store'), [
-                'nombre' => 'Torneo Payload Arreglo',
+                'nombre' => ['Torneo Arreglo'],
                 'tipo' => ['copa'],
                 'tipo_detalle' => ['verano'],
                 'fecha_inicio' => ['2026-07-01'],
                 'fecha_fin' => ['2026-09-30'],
                 'convocatoria_pdf' => UploadedFile::fake()->create('conv.pdf', 80, 'application/pdf'),
-                'motivo' => 'Prueba contra arreglos.',
+                'motivo' => ['Prueba contra arreglos'],
             ])
-            ->assertSessionHasErrors(['tipo', 'tipo_detalle', 'fecha_inicio', 'fecha_fin']);
+            ->assertOk()
+            ->assertSee('No se pudo registrar la temporada.')
+            ->assertSee('El nombre del torneo debe ser un texto válido.')
+            ->assertSee('El tipo de torneo debe ser un texto válido.')
+            ->assertSee('La modalidad del torneo especial debe ser un texto válido.');
 
         // Presidente también puede registrar Torneos Especiales (criterio HU-055 / HU-061)
         $presidente = $this->crearUsuarioConRol('Presidente', 'presidente.val.torneos@ligafutbol.com', 'Presidente');
@@ -361,6 +400,80 @@ class TorneosEspecialesTest extends TestCase
             ->assertOk()
             ->assertSee('Copa Morelia 2026')
             ->assertSee('Torneo de Copa');
+
+        // Recomendado: bloquear cambio de tipo cuando la temporada ya tiene jornadas registradas
+        $this->actingAs($admin)
+            ->put(route('temporadas.update', $copa), [
+                'nombre' => 'Copa Morelia 2026',
+                'tipo' => Temporada::TIPO_LIGA,
+                'fecha_inicio' => '2026-08-01',
+                'fecha_fin' => '2026-12-20',
+            ])
+            ->assertSessionHasErrors('tipo');
+    }
+
+    public function test_difusion_distingue_copa_de_liga_con_mismos_nombres_en_misma_semana(): void
+    {
+        $admin = $this->crearUsuarioConRol('Administrador General', 'admin.difusion.copa@ligafutbol.com');
+
+        $liga = Temporada::factory()->activa()->create([
+            'nombre' => 'Liga Revisión 2026',
+            'tipo' => Temporada::TIPO_LIGA,
+            'fecha_inicio' => '2026-10-01',
+            'fecha_fin' => '2026-12-30',
+        ]);
+        $copa = Temporada::factory()->activa()->copa()->create([
+            'nombre' => 'Copa Revisión 2026',
+            'fecha_inicio' => '2026-10-01',
+            'fecha_fin' => '2026-12-30',
+        ]);
+
+        $catLiga = Categoria::factory()->create(['temporada_id' => $liga->id, 'nombre' => 'Primera Fuerza Rev']);
+        $catCopa = Categoria::factory()->create(['temporada_id' => $copa->id, 'nombre' => 'Primera Fuerza Rev']);
+
+        $grupoLiga = Grupo::factory()->create(['temporada_id' => $liga->id, 'categoria_id' => $catLiga->id, 'nombre' => 'Grupo A']);
+        $grupoCopa = Grupo::factory()->create(['temporada_id' => $copa->id, 'categoria_id' => $catCopa->id, 'nombre' => 'Grupo A']);
+
+        $halconesLiga = Equipo::create(['club_id' => Club::create(['nombre' => 'Club Halcones L'])->id, 'temporada_id' => $liga->id, 'grupo_id' => $grupoLiga->id, 'nombre' => 'Halcones Liga']);
+        $tigresLiga = Equipo::create(['club_id' => Club::create(['nombre' => 'Club Tigres L'])->id, 'temporada_id' => $liga->id, 'grupo_id' => $grupoLiga->id, 'nombre' => 'Tigres Liga']);
+
+        $halconesCopa = Equipo::create(['club_id' => Club::create(['nombre' => 'Club Halcones C'])->id, 'temporada_id' => $copa->id, 'grupo_id' => $grupoCopa->id, 'nombre' => 'Halcones Copa']);
+        $tigresCopa = Equipo::create(['club_id' => Club::create(['nombre' => 'Club Tigres C'])->id, 'temporada_id' => $copa->id, 'grupo_id' => $grupoCopa->id, 'nombre' => 'Tigres Copa']);
+
+        TablaPosicion::create(['grupo_id' => $grupoLiga->id, 'equipo_id' => $halconesLiga->id, 'posicion' => 1, 'pj' => 1, 'pg' => 1, 'pe' => 0, 'pp' => 0, 'gf' => 2, 'gc' => 0, 'dg' => 2, 'puntos' => 3]);
+        TablaPosicion::create(['grupo_id' => $grupoCopa->id, 'equipo_id' => $halconesCopa->id, 'posicion' => 1, 'pj' => 1, 'pg' => 1, 'pe' => 0, 'pp' => 0, 'gf' => 3, 'gc' => 0, 'dg' => 3, 'puntos' => 3]);
+
+        // Misma semana (lunes 2026-10-12): Copa el miércoles 2026-10-14 y Liga el sábado 2026-10-17
+        $jLiga = Jornada::create(['grupo_id' => $grupoLiga->id, 'numero_jornada' => 1, 'fecha_inicio' => '2026-10-17', 'fecha_fin' => '2026-10-18', 'estado' => Jornada::ESTADO_PUBLICADA]);
+        $jCopa = Jornada::create(['grupo_id' => $grupoCopa->id, 'numero_jornada' => 1, 'fecha_inicio' => '2026-10-14', 'fecha_fin' => '2026-10-14', 'estado' => Jornada::ESTADO_PUBLICADA]);
+
+        Partido::create(['jornada_id' => $jLiga->id, 'equipo_local_id' => $halconesLiga->id, 'equipo_visitante_id' => $tigresLiga->id, 'fecha_partido' => '2026-10-17', 'hora_partido' => '10:00:00', 'estado' => 'programado']);
+        Partido::create(['jornada_id' => $jCopa->id, 'equipo_local_id' => $halconesCopa->id, 'equipo_visitante_id' => $tigresCopa->id, 'fecha_partido' => '2026-10-14', 'hora_partido' => '10:00:00', 'estado' => 'programado']);
+
+        // 1. Selector en /difusion diferencia claramente la Copa de la Liga
+        $this->actingAs($admin)
+            ->get(route('difusion.index', ['semana' => '2026-10-12', 'grupo' => $grupoCopa->id]))
+            ->assertOk()
+            ->assertSee('Torneo de Copa · Primera Fuerza Rev · Grupo A')
+            ->assertSee('Primera Fuerza Rev · Grupo A');
+
+        // 2. Nombre del archivo descargado en PDF de tabla incluye "torneo-de-copa" para Copa
+        $pdfCopa = $this->actingAs($admin)->get(route('difusion.exportar', ['tabla', 'pdf', 'grupo' => $grupoCopa->id]));
+        $pdfCopa->assertOk();
+        $this->assertStringContainsString('tabla-torneo-de-copa-primera-fuerza-rev-grupo-a.pdf', (string) $pdfCopa->headers->get('Content-Disposition'));
+
+        $pdfLiga = $this->actingAs($admin)->get(route('difusion.exportar', ['tabla', 'pdf', 'grupo' => $grupoLiga->id]));
+        $pdfLiga->assertOk();
+        $this->assertStringContainsString('tabla-primera-fuerza-rev-grupo-a.pdf', (string) $pdfLiga->headers->get('Content-Disposition'));
+
+        // 3. Programación de la semana para prensa e imagen 1080px distingue Copa y Liga
+        $docProg = app(DifusionService::class)->programacion(\Carbon\CarbonImmutable::parse('2026-10-12'));
+        $this->assertCount(2, $docProg['secciones']);
+        // Sección 0 = miércoles 14 (Copa), Sección 1 = sábado 17 (Liga)
+        $this->assertSame('Torneo de Copa · Primera Fuerza Rev', $docProg['secciones'][0]['filas'][0][3]);
+        $this->assertStringContainsString('Torneo de Copa', $docProg['secciones'][0]['imagen']['filas'][0][1]);
+        $this->assertSame('Primera Fuerza Rev', $docProg['secciones'][1]['filas'][0][3]);
+        $this->assertStringNotContainsString('Torneo de Copa', $docProg['secciones'][1]['imagen']['filas'][0][1]);
     }
 
     private function crearUsuarioConRol(string $rolSpatie, string $correo, ?string $rolColumna = null): User

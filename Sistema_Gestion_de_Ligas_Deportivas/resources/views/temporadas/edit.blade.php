@@ -31,6 +31,14 @@
         </div>
     @endif
 
+    @php
+        $textoAnterior = static fn (mixed $valor, ?string $respaldo = null): string => is_string($valor) ? $valor : (string) ($respaldo ?? '');
+        $tipoActualCrudo = $textoAnterior(old('tipo'), $temporada->tipo ?? \App\Models\Temporada::TIPO_LIGA);
+        $tipoActual = array_key_exists($tipoActualCrudo, \App\Models\Temporada::TIPOS)
+            ? $tipoActualCrudo
+            : ($temporada->tipo ?? \App\Models\Temporada::TIPO_LIGA);
+    @endphp
+
     <form action="{{ route('temporadas.update', $temporada) }}"
           method="POST" class="space-y-5">
         @csrf
@@ -41,7 +49,7 @@
                 Nombre de la temporada <span class="text-red-400">*</span>
             </label>
             <input type="text" name="nombre" id="nombre"
-                   value="{{ old('nombre', $temporada->nombre) }}"
+                   value="{{ $textoAnterior(old('nombre'), $temporada->nombre) }}"
                    maxlength="255" required
                    @error('nombre') aria-invalid="true" aria-describedby="nombre-error" @enderror
                    class="w-full rounded-lg border border-gray-600 bg-gray-900 px-4 py-3 text-white focus:border-green-500 focus:outline-none focus:ring-2 focus:ring-green-500/40">
@@ -50,9 +58,6 @@
             @enderror
         </div>
 
-        @php
-            $tipoActual = old('tipo', $temporada->tipo ?? \App\Models\Temporada::TIPO_LIGA);
-        @endphp
         <div class="grid grid-cols-1 gap-5 sm:grid-cols-2">
             <div>
                 <label for="tipo" class="mb-1 block text-sm font-medium text-gray-200">
@@ -75,7 +80,7 @@
                     Modalidad / torneo especial (opcional)
                 </label>
                 <input type="text" id="tipo_detalle" name="tipo_detalle"
-                       value="{{ old('tipo_detalle', $temporada->tipo_detalle) }}" maxlength="100"
+                       value="{{ $textoAnterior(old('tipo_detalle'), $temporada->tipo_detalle) }}" maxlength="100"
                        placeholder="Ej. Torneo de Verano, Relámpago"
                        @error('tipo_detalle') aria-invalid="true" aria-describedby="tipo-detalle-error" @enderror
                        class="w-full rounded-lg border border-gray-600 bg-gray-900 px-4 py-3 text-white placeholder-gray-500 focus:border-green-500 focus:outline-none focus:ring-2 focus:ring-green-500/40 disabled:cursor-not-allowed disabled:opacity-50">
@@ -94,7 +99,7 @@
                     Fecha de inicio <span class="text-red-400">*</span>
                 </label>
                 <input type="date" name="fecha_inicio" id="fecha_inicio"
-                       value="{{ old('fecha_inicio', $temporada->fecha_inicio) }}"
+                       value="{{ $textoAnterior(old('fecha_inicio'), $temporada->fecha_inicio) }}"
                        required
                        @error('fecha_inicio') aria-invalid="true" aria-describedby="fecha-inicio-error" @enderror
                        class="w-full min-w-0 rounded-lg border border-gray-600 bg-gray-900 px-3 py-3 text-white focus:border-green-500 focus:outline-none focus:ring-2 focus:ring-green-500/40">
@@ -108,7 +113,7 @@
                     Fecha de fin <span class="text-red-400">*</span>
                 </label>
                 <input type="date" name="fecha_fin" id="fecha_fin"
-                       value="{{ old('fecha_fin', $temporada->fecha_fin) }}"
+                       value="{{ $textoAnterior(old('fecha_fin'), $temporada->fecha_fin) }}"
                        required
                        @error('fecha_fin') aria-invalid="true" aria-describedby="fecha-fin-error" @enderror
                        class="w-full min-w-0 rounded-lg border border-gray-600 bg-gray-900 px-3 py-3 text-white focus:border-green-500 focus:outline-none focus:ring-2 focus:ring-green-500/40">
