@@ -24,21 +24,35 @@ class TemporadaPolicy
     }
 
     // Autorizacion para consultar el listado general de temporadas
-    public function viewAny(User $usuario): bool
+    public function viewAny(User $usuario): Response
     {
-        return $usuario->can('temporadas.ver');
+        return $usuario->can('temporadas.ver')
+            ? Response::allow()
+            : Response::deny('No cuenta con privilegios para consultar las temporadas.');
     }
 
     // Autorizacion para consultar el detalle de una temporada
-    public function view(User $usuario, Temporada $temporada): bool
+    public function view(User $usuario, Temporada $temporada): Response
     {
-        return $usuario->can('temporadas.ver');
+        return $usuario->can('temporadas.ver')
+            ? Response::allow()
+            : Response::deny('No cuenta con privilegios para consultar el detalle de la temporada.');
+    }
+
+    // HU-060 CA3: campeón de goleo de cada categoría, para quien consulta temporadas
+    public function verGoleo(User $usuario, Temporada $temporada): Response
+    {
+        return $usuario->can('temporadas.ver')
+            ? Response::allow()
+            : Response::deny('No cuenta con privilegios para consultar el campeón de goleo de la temporada.');
     }
 
     // Autorizacion para crear una nueva temporada deportiva
-    public function create(User $usuario): bool
+    public function create(User $usuario): Response
     {
-        return $usuario->can('temporadas.crear');
+        return $usuario->can('temporadas.crear')
+            ? Response::allow()
+            : Response::deny('No cuenta con privilegios para registrar temporadas o torneos.');
     }
 
     // Autorizacion para actualizar una temporada verificando que no se encuentre cerrada

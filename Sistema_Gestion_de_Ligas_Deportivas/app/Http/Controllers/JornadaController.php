@@ -2,8 +2,10 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\AjustarBorradorJornadaRequest;
 use App\Http\Requests\StoreJornadaRequest;
 use App\Http\Requests\UpdateJornadaRequest;
+use App\Models\AjusteProgramacion;
 use App\Models\Cancha;
 use App\Models\Grupo;
 use App\Models\Jornada;
@@ -40,7 +42,22 @@ class JornadaController extends Controller
 
         $equipos = $grupo->equipos;
 
-        return view('jornadas.index', compact('grupo', 'jornadas', 'equipos'));
+        $ajustesGrupo = AjusteProgramacion::query()
+            ->where('grupo_id', $grupo->id)
+            ->with([
+                'usuario',
+                'jornada',
+                'equipoLocalAnterior',
+                'equipoVisitanteAnterior',
+                'equipoLocalNuevo',
+                'equipoVisitanteNuevo',
+                'canchaAnterior',
+                'canchaNueva',
+            ])
+            ->latest()
+            ->get();
+
+        return view('jornadas.index', compact('grupo', 'jornadas', 'equipos', 'ajustesGrupo'));
     }
 
     /**
@@ -85,6 +102,16 @@ class JornadaController extends Controller
             'partidos.visitante',
             'partidos.cancha',
             'partidos.arbitro.persona',
+            'ajustesProgramacion' => fn ($q) => $q->with([
+                'usuario',
+                'partido',
+                'equipoLocalAnterior',
+                'equipoVisitanteAnterior',
+                'equipoLocalNuevo',
+                'equipoVisitanteNuevo',
+                'canchaAnterior',
+                'canchaNueva',
+            ]),
         ]);
 
         $grupo = $jornada->grupo;
@@ -207,6 +234,23 @@ class JornadaController extends Controller
 
         return redirect()->route('jornadas.show', $jornada)
             ->with('success', 'La programación semanal ha sido publicada oficialmente.');
+    }
+
+    /**
+     * Ajuste manual en borrador (intercambio de horarios/canchas o enfrentamientos) con registro de motivo y autoría (HU-034 / RF-07.4).
+     */
+    public function ajustarBorrador(AjustarBorradorJornadaRequest $request, Jornada $jornada): RedirectResponse
+    {
+        $ajustes = $this->programacionService->ajustarEnfrentamientoOIntercambioBorrador(
+            $jornada,
+            $request->validated(),
+            auth()->user(),
+        );
+
+        $total = count($ajustes);
+
+        return redirect()->route('jornadas.show', $jornada)
+            ->with('success', "Ajuste manual aplicado y auditado correctamente ({$total} registro(s) guardados en historial).");
     }
 
     /**

@@ -131,6 +131,7 @@ Donde:
 | | `finanzas.cargos` | Sí | No | No | Sí | No | No | No | No | No | No | No | No | No |
 | | `finanzas.pagos_validar`| Sí | No | No | Sí | No | No | No | No | No | No | No | No | No |
 | | `finanzas.reportes` | Sí | Sí | No | Sí | No | No | No | No | No | No | No | No | No |
+| **Difusión (HU-068)** | `difusion.exportar` | Sí | Sí | Sí | No | No | Sí | No | No | No | No | No | No | No |
 
 ---
 

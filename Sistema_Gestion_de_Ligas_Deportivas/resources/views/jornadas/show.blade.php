@@ -24,6 +24,9 @@
                         };
                     @endphp
                     <x-badge :variant="$estadoJornadaConfig['variant']">{{ $estadoJornadaConfig['label'] }}</x-badge>
+                    @if ($jornada->esGeneradaAutomaticamente())
+                        <x-badge variant="info">Generada automáticamente</x-badge>
+                    @endif
                 </div>
                 <p class="text-sm text-gray-400 mt-1">
                     {{ $grupo->categoria->nombre }} · {{ $grupo->temporada->nombre }} · Rama {{ $grupo->categoria->rama ?? 'N/A' }}
@@ -353,5 +356,167 @@
             </tbody>
         </x-table>
     </div>
+
+    {{-- Ajuste manual entre partidos del borrador (HU-034 / RF-07.4) --}}
+    @if ($jornada->esBorrador() && $jornada->partidos->isNotEmpty())
+        @can('ajustarBorrador', $jornada)
+            @php
+                $operacionOld = is_string(old('operacion')) ? old('operacion') : 'intercambiar_horarios';
+                $tipoDestinoOld = is_string(old('tipo_destino')) ? old('tipo_destino') : 'partido';
+                $campoAjuste = 'w-full rounded-lg bg-gray-900 border text-white p-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400';
+            @endphp
+            <div class="bg-gray-800 border border-gray-700 rounded-xl p-4 sm:p-6 space-y-4">
+                <div>
+                    <h3 class="text-lg font-bold text-white">Ajuste manual del borrador entre partidos (HU-034 / RF-07.4)</h3>
+                    <p class="text-xs text-gray-400">
+                        Intercambia canchas y horarios entre dos partidos en borrador, o reorganiza enfrentamientos entre partidos y el equipo en descanso registrando quién realiza el ajuste y por qué.
+                    </p>
+                </div>
+
+                @if ($errors->hasAny(['operacion', 'partido_origen_id', 'lado_origen', 'tipo_destino', 'partido_destino_id', 'lado_destino', 'motivo', 'cancha_id', 'equipo_local_id', 'arbitro_id']))
+                    <div class="bg-red-900/40 border border-red-500 rounded-lg p-3 text-sm text-red-200 space-y-1">
+                        <p class="font-semibold text-red-300">No se pudo aplicar el ajuste manual:</p>
+                        <ul class="list-disc list-inside space-y-0.5">
+                            @foreach ($errors->all() as $error)
+                                <li>{{ $error }}</li>
+                            @endforeach
+                        </ul>
+                    </div>
+                @endif
+
+                <form method="POST" action="{{ route('jornadas.ajustar-borrador', $jornada) }}" class="space-y-4">
+                    @csrf
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                        <div>
+                            <label for="operacion-ajuste" class="block text-xs font-medium text-gray-300 mb-1">Tipo de ajuste</label>
+                            <select id="operacion-ajuste" name="operacion" class="{{ $campoAjuste }} border-gray-600">
+                                <option value="intercambiar_horarios" @selected($operacionOld === 'intercambiar_horarios')>Intercambiar cancha / fecha / hora entre partidos</option>
+                                <option value="intercambiar_equipos" @selected($operacionOld === 'intercambiar_equipos')>Intercambiar equipos (enfrentamientos)</option>
+                            </select>
+                        </div>
+
+                        <div>
+                            <label for="partido-origen-ajuste" class="block text-xs font-medium text-gray-300 mb-1">Partido origen</label>
+                            <select id="partido-origen-ajuste" name="partido_origen_id" required class="{{ $campoAjuste }} border-gray-600">
+                                <option value="">Selecciona partido origen</option>
+                                @foreach ($jornada->partidos->where('estado', \App\Models\Partido::ESTADO_BORRADOR) as $p)
+                                    <option value="{{ $p->id }}" @selected(old('partido_origen_id') == $p->id)>
+                                        {{ $p->local->nombre ?? 'Local' }} vs {{ $p->visitante->nombre ?? 'Visitante' }}
+                                        ({{ $p->cancha->nombre ?? 'Sin cancha' }} · {{ $p->hora_partido ? \Carbon\Carbon::parse($p->hora_partido)->format('H:i') : 'Sin hora' }})
+                                    </option>
+                                @endforeach
+                            </select>
+                        </div>
+
+                        <div id="bloque-lado-origen" class="{{ $operacionOld === 'intercambiar_equipos' ? '' : 'hidden' }}">
+                            <label for="lado-origen-ajuste" class="block text-xs font-medium text-gray-300 mb-1">Equipo de origen a mover</label>
+                            <select id="lado-origen-ajuste" name="lado_origen" class="{{ $campoAjuste }} border-gray-600">
+                                <option value="local" @selected(old('lado_origen', 'local') === 'local')>Equipo Local</option>
+                                <option value="visitante" @selected(old('lado_origen') === 'visitante')>Equipo Visitante</option>
+                            </select>
+                        </div>
+
+                        <div id="bloque-tipo-destino" class="{{ $operacionOld === 'intercambiar_equipos' ? '' : 'hidden' }}">
+                            <label for="tipo-destino-ajuste" class="block text-xs font-medium text-gray-300 mb-1">Intercambiar con</label>
+                            <select id="tipo-destino-ajuste" name="tipo_destino" class="{{ $campoAjuste }} border-gray-600">
+                                <option value="partido" @selected($tipoDestinoOld === 'partido')>Otro partido del borrador</option>
+                                @if ($jornada->equipoDescanso)
+                                    <option value="descanso" @selected($tipoDestinoOld === 'descanso')>Equipo en descanso ({{ $jornada->equipoDescanso->nombre }})</option>
+                                @endif
+                            </select>
+                        </div>
+
+                        <div id="bloque-partido-destino" class="{{ ($operacionOld === 'intercambiar_horarios' || $tipoDestinoOld === 'partido') ? '' : 'hidden' }}">
+                            <label for="partido-destino-ajuste" class="block text-xs font-medium text-gray-300 mb-1">Partido destino</label>
+                            <select id="partido-destino-ajuste" name="partido_destino_id" class="{{ $campoAjuste }} border-gray-600">
+                                <option value="">Selecciona partido destino</option>
+                                @foreach ($jornada->partidos->where('estado', \App\Models\Partido::ESTADO_BORRADOR) as $p)
+                                    <option value="{{ $p->id }}" @selected(old('partido_destino_id') == $p->id)>
+                                        {{ $p->local->nombre ?? 'Local' }} vs {{ $p->visitante->nombre ?? 'Visitante' }}
+                                        ({{ $p->cancha->nombre ?? 'Sin cancha' }} · {{ $p->hora_partido ? \Carbon\Carbon::parse($p->hora_partido)->format('H:i') : 'Sin hora' }})
+                                    </option>
+                                @endforeach
+                            </select>
+                        </div>
+
+                        <div id="bloque-lado-destino" class="{{ ($operacionOld === 'intercambiar_equipos' && $tipoDestinoOld === 'partido') ? '' : 'hidden' }}">
+                            <label for="lado-destino-ajuste" class="block text-xs font-medium text-gray-300 mb-1">Equipo de destino a mover</label>
+                            <select id="lado-destino-ajuste" name="lado_destino" class="{{ $campoAjuste }} border-gray-600">
+                                <option value="local" @selected(old('lado_destino', 'local') === 'local')>Equipo Local</option>
+                                <option value="visitante" @selected(old('lado_destino') === 'visitante')>Equipo Visitante</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label for="motivo-ajuste-borrador" class="block text-xs font-medium text-gray-300 mb-1">
+                            Motivo del ajuste manual (Obligatorio, mínimo 10 caracteres)
+                        </label>
+                        <textarea
+                            id="motivo-ajuste-borrador"
+                            name="motivo"
+                            rows="2"
+                            required
+                            minlength="10"
+                            maxlength="1000"
+                            placeholder="Ej. Ajuste por petición de horario escolar / mantenimiento preventivo de cancha..."
+                            class="{{ $campoAjuste }} border-gray-600"
+                        >{{ is_string(old('motivo')) ? old('motivo') : '' }}</textarea>
+                    </div>
+
+                    <div class="flex justify-end">
+                        <button type="submit" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-400 transition">
+                            Aplicar ajuste manual al borrador
+                        </button>
+                    </div>
+                </form>
+            </div>
+
+            <script>
+                (function () {
+                    const op = document.getElementById('operacion-ajuste');
+                    const tipoDest = document.getElementById('tipo-destino-ajuste');
+                    const bLadoOrig = document.getElementById('bloque-lado-origen');
+                    const bTipoDest = document.getElementById('bloque-tipo-destino');
+                    const bPartDest = document.getElementById('bloque-partido-destino');
+                    const bLadoDest = document.getElementById('bloque-lado-destino');
+                    if (!op || !tipoDest) return;
+
+                    function syncAjusteCampos() {
+                        const esEquipos = op.value === 'intercambiar_equipos';
+                        const esDescanso = esEquipos && tipoDest.value === 'descanso';
+                        bLadoOrig.classList.toggle('hidden', !esEquipos);
+                        bTipoDest.classList.toggle('hidden', !esEquipos);
+                        bPartDest.classList.toggle('hidden', esDescanso);
+                        bLadoDest.classList.toggle('hidden', !esEquipos || esDescanso);
+                    }
+
+                    op.addEventListener('change', syncAjusteCampos);
+                    tipoDest.addEventListener('change', syncAjusteCampos);
+                    syncAjusteCampos();
+                })();
+            </script>
+        @endcan
+    @endif
+
+    {{-- Historial de ajustes manuales al borrador (HU-034 / RF-07.4) --}}
+    @if ($jornada->esGeneradaAutomaticamente() || $jornada->ajustesProgramacion->isNotEmpty())
+        <div class="bg-gray-800 border border-gray-700 rounded-xl p-4 sm:p-6 space-y-4">
+            <div>
+                <h3 class="text-lg font-bold text-white">Historial de ajustes manuales del borrador (HU-034)</h3>
+                <p class="text-xs text-gray-400">
+                    Trazabilidad de quién ajustó manualmente la programación generada y por qué motivo.
+                </p>
+            </div>
+
+            @if ($jornada->ajustesProgramacion->isEmpty())
+                <div class="bg-gray-900/50 border border-gray-700 rounded-xl p-6 text-center text-sm text-gray-400">
+                    Sin ajustes manuales registrados en esta jornada.
+                </div>
+            @else
+                @include('jornadas.partials._tabla-ajustes', ['ajustes' => $jornada->ajustesProgramacion, 'mostrarJornada' => false])
+            @endif
+        </div>
+    @endif
 </div>
 @endsection

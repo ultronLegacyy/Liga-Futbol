@@ -10,12 +10,16 @@ use App\Http\Controllers\CedulaController;
 use App\Http\Controllers\AudienciaDisciplinariaController;
 use App\Http\Controllers\BoletinCastigadosController;
 use App\Http\Controllers\CedulaFisicaController;
+use App\Http\Controllers\DifusionController;
+use App\Http\Controllers\DocumentoOficialController;
 use App\Http\Controllers\CierreCedulaController;
 use App\Http\Controllers\CategoriaController;
 use App\Http\Controllers\ClubController;
 use App\Http\Controllers\ComunicadoController;
+use App\Http\Controllers\ElegibilidadEquipoController;
 use App\Http\Controllers\EquipoController;
 use App\Http\Controllers\EstadisticasGrupoController;
+use App\Http\Controllers\GoleoTemporadaController;
 use App\Http\Controllers\ExpedienteDisciplinarioController;
 use App\Http\Controllers\ForcePasswordChangeController;
 use App\Http\Controllers\GeneradorEnfrentamientosController;
@@ -27,10 +31,15 @@ use App\Http\Controllers\JugadorController;
 use App\Http\Controllers\PagoController;
 use App\Http\Controllers\PartidoController;
 use App\Http\Controllers\PersonaController;
+use App\Http\Controllers\MiClubController;
+use App\Http\Controllers\PanelController;
 use App\Http\Controllers\PortalController;
+use App\Http\Controllers\PropuestaAscensoDescensoController;
 use App\Http\Controllers\PreferenciaEquipoController;
 use App\Http\Controllers\RecuperacionContrasenaController;
+use App\Http\Controllers\RecursoInconformidadController;
 use App\Http\Controllers\RegistroCorreoController;
+use App\Http\Controllers\SegundoFactorController;
 use App\Http\Controllers\ReporteFinancieroController;
 use App\Http\Controllers\ReglaTemporadaController;
 use App\Http\Controllers\ResultadoController;
@@ -40,7 +49,9 @@ use App\Http\Controllers\TablaPosicionesController;
 use App\Http\Controllers\TarjetonDigitalController;
 use App\Http\Controllers\TemporadaController;
 use App\Http\Controllers\UserController;
+use App\Http\Middleware\ExigirSegundoFactor;
 use App\Http\Middleware\ForcePasswordChange;
+use App\Models\FaseTorneo;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
@@ -52,6 +63,18 @@ Route::get('/', function () {
 Route::get('/programacion', [PortalController::class, 'programacion'])
     ->middleware('throttle:300,1')
     ->name('portal.programacion');
+Route::get('/portal', [PortalController::class, 'inicio'])
+    ->middleware('throttle:300,1')
+    ->name('portal.inicio');
+Route::get('/resultados-y-tablas', [PortalController::class, 'resultados'])
+    ->middleware('throttle:300,1')
+    ->name('portal.resultados');
+Route::get('/buscar', [PortalController::class, 'buscar'])
+    ->middleware('throttle:120,1')
+    ->name('portal.buscar');
+Route::get('/castigados', [PortalController::class, 'castigados'])
+    ->middleware('throttle:300,1')
+    ->name('portal.castigados');
 
 // Recuperación de contraseña por correo (HU-003). Cada envío tiene su propio contador de intentos por IP
 Route::middleware(['guest'])->group(function () {
@@ -80,7 +103,18 @@ Route::middleware(['auth'])->group(function () {
         ->name('password.force-change.update');
 
     // 2. Rutas del sistema PROTEGIDAS por el bloqueo temporal
-    Route::middleware([ForcePasswordChange::class])->group(function () {
+    Route::middleware([ForcePasswordChange::class, ExigirSegundoFactor::class])->group(function () {
+
+        // HU-082: activar el segundo factor, ver y regenerar los códigos de recuperación
+        Route::get('/segundo-factor', [SegundoFactorController::class, 'show'])->name('segundo-factor.show');
+        Route::get('/segundo-factor/codigos', [SegundoFactorController::class, 'show'])
+            ->middleware('password.confirm')
+            ->name('segundo-factor.codigos');
+
+        // HAB-S7 (S7-T02): inicio del panel por rol, con las tarjetas de lo que cada rol puede hacer (IU-02)
+        Route::get('/panel', [PanelController::class, 'inicio'])->name('panel.inicio');
+        // HAB-S7 (S7-T05): «Mi club» para el Presidente del Club, el Delegado y el Jugador
+        Route::get('/mi-club', [MiClubController::class, 'show'])->name('mi-club');
 
         // Rutas de temporadas deportivas y reglas (Merge de develop)
         Route::resource('temporadas', TemporadaController::class);
@@ -95,6 +129,11 @@ Route::middleware(['auth'])->group(function () {
 
         Route::get('/temporadas/{temporada}/convocatoria', [TemporadaController::class, 'convocatoria'])
             ->name('temporadas.convocatoria');
+
+        // Campeón de goleo de cada categoría de la temporada (HU-060 CA3, RF-11.6)
+        Route::get('/temporadas/{temporada}/goleo', [GoleoTemporadaController::class, 'show'])
+            ->whereNumber('temporada')
+            ->name('temporadas.goleo');
 
         Route::post('/temporadas/{temporada}/convocatoria', [TemporadaController::class, 'versionarConvocatoria'])
             ->name('temporadas.convocatoria.versionar');
@@ -135,6 +174,8 @@ Route::middleware(['auth'])->group(function () {
             ->name('jornadas.aprobar');
         Route::post('/jornadas/{jornada}/publicar', [JornadaController::class, 'publicar'])
             ->name('jornadas.publicar');
+        Route::post('/jornadas/{jornada}/ajustar-borrador', [JornadaController::class, 'ajustarBorrador'])
+            ->name('jornadas.ajustar-borrador');
         Route::get('/jornadas/{jornada}/conflictos', [JornadaController::class, 'conflictos'])
             ->name('jornadas.conflictos');
 
@@ -153,10 +194,32 @@ Route::middleware(['auth'])->group(function () {
         Route::post('/grupos/{grupo}/liguilla', [LiguillaController::class, 'store'])
             ->whereNumber('grupo')
             ->name('grupos.liguilla.store');
+        // Propuestas de ascenso y descenso, versionadas con sus reglas (HU-057, RF-11.3)
+        Route::get('/grupos/{grupo}/ascenso-descenso', [PropuestaAscensoDescensoController::class, 'show'])
+            ->whereNumber('grupo')
+            ->name('grupos.ascenso-descenso');
+        Route::post('/grupos/{grupo}/ascenso-descenso', [PropuestaAscensoDescensoController::class, 'store'])
+            ->whereNumber('grupo')
+            ->name('grupos.ascenso-descenso.store');
         // Rondas de la liguilla: avances, eliminaciones, campeón y subcampeón (HU-056, RF-11.2)
         Route::post('/grupos/{grupo}/liguilla/rondas', [LiguillaController::class, 'crearRonda'])
             ->whereNumber('grupo')
             ->name('grupos.liguilla.rondas');
+        // Liguilla de consolación y Campeón de Campeones: mismas llaves y rondas, cada una en su fase (HU-060, RF-11.6)
+        foreach (['consolacion' => FaseTorneo::CONSOLACION, 'campeon-de-campeones' => FaseTorneo::CAMPEON_DE_CAMPEONES] as $ruta => $fase) {
+            Route::get("/grupos/{grupo}/{$ruta}", [LiguillaController::class, 'show'])
+                ->whereNumber('grupo')
+                ->defaults('fase', $fase)
+                ->name("grupos.{$ruta}");
+            Route::post("/grupos/{grupo}/{$ruta}", [LiguillaController::class, 'store'])
+                ->whereNumber('grupo')
+                ->defaults('fase', $fase)
+                ->name("grupos.{$ruta}.store");
+            Route::post("/grupos/{grupo}/{$ruta}/rondas", [LiguillaController::class, 'crearRonda'])
+                ->whereNumber('grupo')
+                ->defaults('fase', $fase)
+                ->name("grupos.{$ruta}.rondas");
+        }
 
         // Generación automática de rol regular y enfrentamientos (HU-032, RF-07.1) y motor de programación horaria (HU-074, HU-033, RF-07.2, RF-07.3)
         Route::get('/grupos/{grupo}/generar-rol', [GeneradorEnfrentamientosController::class, 'configurar'])
@@ -199,6 +262,10 @@ Route::middleware(['auth'])->group(function () {
         // Historial de equipos por temporada (HU-015, RF-03.4)
         Route::get('/historial-equipos', [HistorialEquipoController::class, 'index'])->name('equipos.historial.index');
         Route::get('/historial-equipos/{equipo}', [HistorialEquipoController::class, 'show'])->name('equipos.historial.show');
+        // Elegibilidad de los jugadores del equipo antes de participar (HU-019, RF-04.4)
+        Route::get('/equipos/{equipo}/elegibilidad', [ElegibilidadEquipoController::class, 'show'])
+            ->whereNumber('equipo')
+            ->name('equipos.elegibilidad');
 
         // Padrón de árbitros y su asignación a partidos programados (HU-026, RF-06.1)
         Route::get('/arbitros/asignaciones', [ArbitroController::class, 'asignaciones'])
@@ -287,6 +354,13 @@ Route::middleware(['auth'])->group(function () {
         Route::post('/resultados/{cedula}/validar', [ResultadoController::class, 'validar'])
             ->whereNumber('cedula')
             ->name('resultados.validar');
+        // Corregir un resultado ya validado, con motivo y recálculo de la tabla (HU-039, RF-08.3)
+        Route::get('/resultados/{cedula}/corregir', [ResultadoController::class, 'editarCorreccion'])
+            ->whereNumber('cedula')
+            ->name('resultados.corregir.edit');
+        Route::put('/resultados/{cedula}/corregir', [ResultadoController::class, 'corregir'])
+            ->whereNumber('cedula')
+            ->name('resultados.corregir.update');
 
         // Audiencias disciplinarias (HU-045 / RF-10.2)
         Route::post('/disciplina/expedientes/{expediente}/audiencias', [AudienciaDisciplinariaController::class, 'store'])
@@ -313,6 +387,32 @@ Route::middleware(['auth'])->group(function () {
             ->whereNumber('sancion')
             ->name('disciplina.sanciones.despublicar');
 
+        // Inconformidades de primera instancia (HU-048) y recursos de segunda instancia (HU-049 / RF-10.5)
+        Route::get('/disciplina/inconformidades', [RecursoInconformidadController::class, 'index'])
+            ->name('disciplina.inconformidades.index');
+        Route::get('/disciplina/inconformidades/crear', [RecursoInconformidadController::class, 'create'])
+            ->name('disciplina.inconformidades.create');
+        Route::post('/disciplina/inconformidades', [RecursoInconformidadController::class, 'store'])
+            ->name('disciplina.inconformidades.store');
+        Route::get('/disciplina/inconformidades/{recurso}', [RecursoInconformidadController::class, 'show'])
+            ->whereNumber('recurso')
+            ->name('disciplina.inconformidades.show');
+        Route::post('/disciplina/inconformidades/{recurso}/resolver-primera', [RecursoInconformidadController::class, 'resolverPrimera'])
+            ->whereNumber('recurso')
+            ->name('disciplina.inconformidades.resolver-primera');
+        Route::post('/disciplina/inconformidades/{recurso}/apelar', [RecursoInconformidadController::class, 'apelar'])
+            ->whereNumber('recurso')
+            ->name('disciplina.inconformidades.apelar');
+        Route::post('/disciplina/inconformidades/{recurso}/resolver-segunda', [RecursoInconformidadController::class, 'resolverSegunda'])
+            ->whereNumber('recurso')
+            ->name('disciplina.inconformidades.resolver-segunda');
+        Route::get('/disciplina/inconformidades/{recurso}/evidencia', [RecursoInconformidadController::class, 'evidencia'])
+            ->whereNumber('recurso')
+            ->name('disciplina.inconformidades.evidencia');
+        Route::get('/disciplina/inconformidades/{recurso}/fianza', [RecursoInconformidadController::class, 'fianza'])
+            ->whereNumber('recurso')
+            ->name('disciplina.inconformidades.fianza');
+
         Route::get('/partidos/{partido}/arbitro', [ArbitroController::class, 'editarAsignacion'])
             ->name('partidos.arbitro.edit');
         Route::put('/partidos/{partido}/arbitro', [ArbitroController::class, 'asignar'])
@@ -330,6 +430,8 @@ Route::middleware(['auth'])->group(function () {
             ->name('asambleas.acuerdos.autorizar');
         Route::post('/asambleas/{asamblea}/comunicados', [AsambleaController::class, 'guardarComunicado'])
             ->name('asambleas.comunicados.store');
+        Route::put('/asambleas/{asamblea}/comunicados/{comunicado}/portal', [AsambleaController::class, 'publicarComunicado'])
+            ->name('asambleas.comunicados.portal');
 
         // Adeudos por club y temporada: quién está al corriente (HU-051, RF-13.2)
         Route::get('/adeudos', [AdeudoClubController::class, 'index'])
@@ -351,6 +453,26 @@ Route::middleware(['auth'])->group(function () {
             ->name('reportes.financiero.csv');
         Route::get('/reportes/financiero/pdf', [ReporteFinancieroController::class, 'pdf'])
             ->name('reportes.financiero.pdf');
+
+        // Exportar programación, tablas y boletín para la prensa en PDF e imagen (HU-068, RF-16.1)
+        Route::middleware('permission:difusion.exportar')->group(function () {
+            Route::get('/difusion', [DifusionController::class, 'index'])->name('difusion.index');
+            Route::get('/difusion/{tipo}/{formato}', [DifusionController::class, 'descargar'])
+                ->whereIn('tipo', ['programacion', 'tabla', 'boletin'])
+                ->whereIn('formato', ['pdf', 'imagen'])
+                ->name('difusion.exportar');
+        });
+
+        // Documentos oficiales en PDF (HU-069, RF-16.2, IH-03)
+        Route::get('/documentos', [DocumentoOficialController::class, 'index'])
+            ->name('documentos.index');
+        Route::get('/documentos/clubes/{club}/estado-de-cuenta', [DocumentoOficialController::class, 'estadoDeCuenta'])
+            ->name('documentos.estado-cuenta');
+        Route::get('/documentos/partidos/{partido}/cedula', [DocumentoOficialController::class, 'cedula'])
+            ->whereNumber('partido')
+            ->name('documentos.cedula');
+        Route::get('/documentos/jugadores/{jugador}/constancia', [DocumentoOficialController::class, 'constancia'])
+            ->name('documentos.constancia');
 
         // HU-067: registro de cada correo del sistema, solo para quien tiene correos.ver
         Route::get('/correos', [RegistroCorreoController::class, 'index'])
@@ -386,6 +508,8 @@ Route::middleware(['auth'])->group(function () {
             Route::get('/usuarios/{usuario}/estado', [UserController::class, 'estado'])->name('usuarios.estado');
             Route::put('/usuarios/{usuario}', [UserController::class, 'update'])->name('usuarios.update');
             Route::patch('/usuarios/{usuario}/toggle-status', [UserController::class, 'toggleStatus'])->name('usuarios.toggleStatus');
+            // HU-082: el Administrador General reinicia el segundo factor de otra cuenta, con motivo y su contraseña
+            Route::post('/usuarios/{usuario}/segundo-factor/reiniciar', [UserController::class, 'reiniciarSegundoFactor'])->name('usuarios.segundo-factor.reiniciar');
 
             // Permisos de cada rol: consulta (HU-081) y edición (HU-083), RF-12.1; crear, renombrar o borrar roles se rechaza
             Route::get('/roles', [RolPermisoController::class, 'index'])->name('roles.index');

@@ -481,13 +481,19 @@ class ProgramacionAutomaticaService
             }
 
             // Persistir partidos asignados; si se reasignó todo, limpiar horarios previos de los conflictivos
+            $jornadasAutoProgramadas = [];
+
             foreach ($partidos as $partido) {
                 if (isset($cambiosPendientes[$partido->id])) {
                     $datos = $cambiosPendientes[$partido->id];
                     $partido->cancha_id = $datos['cancha_id'];
                     $partido->fecha_partido = Carbon::parse($datos['fecha_partido']);
                     $partido->hora_partido = $datos['hora_partido'];
+                    $partido->generado_automaticamente = true;
+                    $partido->programado_automaticamente = true;
                     $partido->save();
+
+                    $jornadasAutoProgramadas[(int) $partido->jornada_id] = true;
 
                     continue;
                 }
@@ -496,7 +502,16 @@ class ProgramacionAutomaticaService
                     $partido->cancha_id = null;
                     $partido->fecha_partido = Carbon::parse($fechaInicioPorJornada[$partido->jornada_id] ?? $fechaMin);
                     $partido->hora_partido = null;
+                    $partido->programado_automaticamente = false;
                     $partido->save();
+                }
+            }
+
+            if ($jornadasAutoProgramadas !== []) {
+                foreach ($jornadasBorrador as $jornadaBorrador) {
+                    if (isset($jornadasAutoProgramadas[$jornadaBorrador->id]) && ! $jornadaBorrador->generada_automaticamente) {
+                        $jornadaBorrador->update(['generada_automaticamente' => true]);
+                    }
                 }
             }
 

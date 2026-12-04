@@ -63,7 +63,8 @@ return [
     |--------------------------------------------------------------------------
     */
 
-    'middleware' => ['web'],
+    // HU-082: las rutas de Fortify (perfil, contraseña…) también exigen el segundo factor a las cuentas obligadas
+    'middleware' => ['web', App\Http\Middleware\ExigirSegundoFactor::class],
 
     /*
     |--------------------------------------------------------------------------
@@ -109,7 +110,7 @@ return [
     */
 
     'features' => [
-        Features::registration(),
+        // Sin registro público: las cuentas las crea el Administrador General (HU-071; decisión de Daniel, Sprint 8)
         // El restablecimiento de contraseña usa un flujo propio (HU-003): RecuperacionContrasenaController
 
         // Features::emailVerification(),
@@ -123,9 +124,11 @@ return [
             // 'window' => 0,
         ]),
 
-        Features::passkeys([
-            'confirmPassword' => true,
-        ]),
+        // HU-082 (decisión de Daniel, 25/11): sin passkeys, para que nadie se salte el TOTP al iniciar sesión.
+        // No tenían pantalla; su tabla se conserva
+        // Features::passkeys([
+        //     'confirmPassword' => true,
+        // ]),
     ],
 
 ];

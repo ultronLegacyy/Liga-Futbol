@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\StoreTemporadaRequest;
+use App\Http\Requests\UpdateTemporadaRequest;
 use App\Models\AuditoriaLog;
 use App\Models\Convocatoria;
 use App\Models\Temporada;
@@ -11,6 +13,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -21,23 +24,35 @@ use Throwable;
 class TemporadaController extends Controller
 {
     /**
-     * Listar temporadas en JSON o mediante la vista Blade.
+     * Listar temporadas en JSON o mediante la vista Blade, con filtro opcional por tipo de torneo (HU-061).
      */
-    public function index(): View|JsonResponse
+    public function index(Request $request): View|JsonResponse
     {
         Gate::authorize('viewAny', Temporada::class);
 
+        $tipoParam = $request->query('tipo');
+        $tipoFiltro = is_string($tipoParam) ? trim($tipoParam) : '';
+        if (! in_array($tipoFiltro, [...array_keys(Temporada::TIPOS), 'especiales'], true)) {
+            $tipoFiltro = '';
+        }
+
         $temporadas = Temporada::query()
+            ->deTipo($tipoFiltro !== '' ? $tipoFiltro : null)
             ->orderByDesc('fecha_inicio')
+            ->orderByDesc('id')
             ->get();
 
-        if (request()->expectsJson()) {
+        if ($request->expectsJson()) {
             return response()->json([
                 'modulo' => 'Temporadas',
+                'filtro_tipo' => $tipoFiltro !== '' ? $tipoFiltro : null,
                 'temporadas' => $temporadas->map(
                     fn (Temporada $temporada): array => [
                         'id' => $temporada->id,
                         'nombre' => $temporada->nombre,
+                        'tipo' => $temporada->tipo ?? Temporada::TIPO_LIGA,
+                        'tipo_detalle' => $temporada->tipo_detalle,
+                        'etiqueta_tipo' => $temporada->etiquetaTipo(),
                         'fecha_inicio' => $temporada->fecha_inicio,
                         'fecha_fin' => $temporada->fecha_fin,
                         'estado' => $temporada->estado,
@@ -46,7 +61,7 @@ class TemporadaController extends Controller
             ]);
         }
 
-        return view('temporadas.index', compact('temporadas'));
+        return view('temporadas.index', compact('temporadas', 'tipoFiltro'));
     }
 
     /**
@@ -60,28 +75,32 @@ class TemporadaController extends Controller
     }
 
     /**
-     * Crear una temporada con su convocatoria inicial.
+     * Crear una temporada o torneo especial (Liga, Copa o Especial) con su convocatoria inicial.
      */
-    public function store(Request $request): RedirectResponse
+    public function store(StoreTemporadaRequest $request): RedirectResponse
     {
-        Gate::authorize('create', Temporada::class);
+        $datos = $request->validated();
 
-        $datos = $request->validate($this->reglasTemporada() + [
-            'convocatoria_pdf' => 'required|mimes:pdf|max:5120',
-            'motivo' => 'required|string|max:1000',
-        ]);
+        $tipo = is_string($datos['tipo'] ?? null) ? $datos['tipo'] : Temporada::TIPO_LIGA;
+        $tipoDetalle = $tipo === Temporada::TIPO_ESPECIAL && filled($datos['tipo_detalle'] ?? null)
+            ? trim((string) $datos['tipo_detalle'])
+            : null;
 
         $rutaPdf = null;
 
         try {
             app(AuditService::class)->conMotivo(
                 $datos['motivo'],
-                function () use ($request, &$rutaPdf): void {
+                function () use ($request, $datos, $tipo, $tipoDetalle, &$rutaPdf): void {
+                    $ligaId = (int) (DB::table('ligas')->value('id') ?? 1);
+
                     $temporada = Temporada::create([
-                        'liga_id' => 1,
-                        'nombre' => $request->nombre,
-                        'fecha_inicio' => $request->fecha_inicio,
-                        'fecha_fin' => $request->fecha_fin,
+                        'liga_id' => $ligaId,
+                        'nombre' => $datos['nombre'],
+                        'tipo' => $tipo,
+                        'tipo_detalle' => $tipoDetalle,
+                        'fecha_inicio' => $datos['fecha_inicio'],
+                        'fecha_fin' => $datos['fecha_fin'],
                         'estado' => 'activa',
                     ]);
 
@@ -149,6 +168,9 @@ class TemporadaController extends Controller
                 'modulo' => 'Temporada',
                 'temporada_id' => $temporada->id,
                 'nombre' => $temporada->nombre,
+                'tipo' => $temporada->tipo ?? Temporada::TIPO_LIGA,
+                'tipo_detalle' => $temporada->tipo_detalle,
+                'etiqueta_tipo' => $temporada->etiquetaTipo(),
                 'fecha_inicio' => $temporada->fecha_inicio,
                 'fecha_fin' => $temporada->fecha_fin,
                 'estado' => $temporada->estado,
@@ -193,19 +215,27 @@ class TemporadaController extends Controller
     {
         Gate::authorize('update', $temporada);
 
-        return view('temporadas.edit', compact('temporada'));
+        $tieneJornadas = $temporada->grupos()->whereHas('jornadas')->exists();
+
+        return view('temporadas.edit', compact('temporada', 'tieneJornadas'));
     }
 
     /**
-     * Actualizar una temporada.
+     * Actualizar una temporada o torneo especial.
      */
     public function update(
-        Request $request,
+        UpdateTemporadaRequest $request,
         Temporada $temporada
     ): RedirectResponse {
-        Gate::authorize('update', $temporada);
+        $datos = $request->validated();
 
-        $datos = $request->validate($this->reglasTemporada());
+        if (array_key_exists('tipo', $datos) && is_string($datos['tipo'])) {
+            $datos['tipo_detalle'] = $datos['tipo'] === Temporada::TIPO_ESPECIAL && filled($datos['tipo_detalle'] ?? null)
+                ? trim((string) $datos['tipo_detalle'])
+                : null;
+        } else {
+            unset($datos['tipo'], $datos['tipo_detalle']);
+        }
 
         $temporada->update($datos);
 
@@ -350,17 +380,5 @@ class TemporadaController extends Controller
             ],
             'inline'
         );
-    }
-
-    /**
-     * Reglas de validación compartidas.
-     */
-    private function reglasTemporada(): array
-    {
-        return [
-            'nombre' => 'required|string|max:255',
-            'fecha_inicio' => 'required|date',
-            'fecha_fin' => 'required|date|after:fecha_inicio',
-        ];
     }
 }

@@ -6,6 +6,7 @@ use App\Http\Requests\AsignarHorariosRequest;
 use App\Http\Requests\ConfirmarRolRequest;
 use App\Http\Requests\GenerarRolRequest;
 use App\Jobs\ProgramarCalendarioMasivoJob;
+use App\Models\AjusteProgramacion;
 use App\Models\Cancha;
 use App\Models\Grupo;
 use App\Models\Jornada;
@@ -91,6 +92,10 @@ class GeneradorEnfrentamientosController extends Controller
         $jornadasPrevias = $grupo->jornadas()->with('partidos')->get();
         $partidosPreviosCount = $jornadasPrevias->sum(fn ($j) => $j->partidos->count());
         $partidosConArbitroCount = $jornadasPrevias->sum(fn ($j) => $j->partidos->whereNotNull('arbitro_id')->count());
+        $ajustesPreviosCount = AjusteProgramacion::query()
+            ->where('grupo_id', $grupo->id)
+            ->whereNotNull('jornada_id')
+            ->count();
 
         return view('jornadas.previsualizar-rol', compact(
             'grupo',
@@ -100,7 +105,8 @@ class GeneradorEnfrentamientosController extends Controller
             'horariosSeleccionados',
             'canchasSeleccionadas',
             'partidosPreviosCount',
-            'partidosConArbitroCount'
+            'partidosConArbitroCount',
+            'ajustesPreviosCount'
         ));
     }
 

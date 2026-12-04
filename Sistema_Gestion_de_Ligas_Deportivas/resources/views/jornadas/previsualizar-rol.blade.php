@@ -73,6 +73,9 @@
                     @if (isset($partidosConArbitroCount) && $partidosConArbitroCount > 0)
                         <span class="block text-yellow-400 font-semibold mt-1">Atención: {{ $partidosConArbitroCount }} de los partidos a eliminar ya cuentan con árbitro asignado.</span>
                     @endif
+                    @if (isset($ajustesPreviosCount) && $ajustesPreviosCount > 0)
+                        <span class="block text-yellow-400 font-semibold mt-1">Atención: existen {{ $ajustesPreviosCount }} ajuste(s) manual(es) en las jornadas actuales (HU-034); al sobrescribir se desvincularán de esas jornadas, pero seguirán visibles en el historial del grupo.</span>
+                    @endif
                 </p>
             </div>
         @endif

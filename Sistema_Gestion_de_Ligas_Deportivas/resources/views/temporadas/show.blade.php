@@ -27,17 +27,12 @@
         </a>
     </div>
 
-    {{-- Estado de la temporada --}}
-    <div class="mb-6">
+    {{-- Estado y tipo de torneo --}}
+    <div class="mb-6 flex flex-wrap items-center gap-2">
         @if ($temporada->estado === 'cerrada')
             <span class="inline-flex items-center px-3 py-1 rounded-full text-sm font-medium bg-red-900/40 text-red-300 border border-red-700">
                 Temporada cerrada
             </span>
-
-            <p class="text-sm text-gray-400 mt-2">
-                Esta temporada está cerrada. Sus reglas y su estructura ya no se pueden modificar.
-                Puedes consultar sus registros históricos.
-            </p>
         @elseif ($temporada->estado === 'activa')
             <span class="inline-flex items-center px-3 py-1 rounded-full text-sm font-medium bg-green-900/40 text-green-300 border border-green-700">
                 Activa
@@ -51,10 +46,31 @@
                 {{ ucfirst($temporada->estado ?? 'Estado no especificado') }}
             </span>
         @endif
+
+        <span class="inline-flex items-center px-3 py-1 rounded-full text-sm font-medium border {{ $temporada->esEspecial() ? 'border-amber-600/60 bg-amber-900/30 text-amber-200' : 'border-gray-600 bg-gray-700/60 text-gray-200' }}">
+            {{ $temporada->etiquetaTipo() }}
+        </span>
     </div>
 
+    @if ($temporada->estado === 'cerrada')
+        <p class="text-sm text-gray-400 -mt-3 mb-6">
+            Esta temporada está cerrada. Sus reglas y su estructura ya no se pueden modificar.
+            Puedes consultar sus registros históricos.
+        </p>
+    @endif
+
     {{-- Información general --}}
-    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+        <div class="bg-gray-900/50 p-4 rounded-lg border border-gray-700">
+            <span class="text-xs text-gray-400 uppercase tracking-wide">
+                Tipo de torneo
+            </span>
+
+            <p class="text-lg font-semibold text-white mt-1">
+                {{ $temporada->etiquetaTipo() }}
+            </p>
+        </div>
+
         <div class="bg-gray-900/50 p-4 rounded-lg border border-gray-700">
             <span class="text-xs text-gray-400 uppercase tracking-wide">
                 Fecha de inicio
@@ -183,6 +199,16 @@
                     class="inline-flex items-center px-4 py-2 bg-indigo-600 text-white text-sm font-medium rounded-lg hover:bg-indigo-700 transition"
                 >
                     Consultar reglas e historial
+                </a>
+            @endcan
+
+            {{-- HU-060 CA3 --}}
+            @can('verGoleo', $temporada)
+                <a
+                    href="{{ route('temporadas.goleo', $temporada) }}"
+                    class="inline-flex items-center px-4 py-2 bg-gray-700 text-white text-sm font-medium rounded-lg hover:bg-gray-600 transition"
+                >
+                    {{ $temporada->estado === 'cerrada' ? 'Campeones de goleo' : 'Líderes de goleo' }}
                 </a>
             @endcan
 
