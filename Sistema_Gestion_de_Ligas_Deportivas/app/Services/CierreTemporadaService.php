@@ -15,7 +15,8 @@ use Illuminate\Validation\ValidationException;
  * HU-059 (RF-11.5): emitir el informe final y cerrar la temporada. Solo se cierra cuando terminaron todas las fases:
  * - ningún partido de la temporada pendiente de resultado oficial (los cancelados no cuentan), liguilla incluida;
  * - la fase regular de cada grupo completa (FaseRegularService, la misma regla de la liguilla y del ascenso);
- * - la liguilla que se haya iniciado en un grupo ya tiene campeón (HU-056);
+ * - cada fase final que se haya iniciado en un grupo (liguilla, consolación y Campeón de Campeones, HU-056 y HU-060)
+ *   ya tiene campeón;
  * - si las reglas piden ascensos o descensos, el grupo tiene propuesta guardada sin casos por validar (HU-057, HU-058).
  * Al emitirlo se guarda una copia fija del informe y la temporada pasa a «cerrada» (CA1, HU-005, RF-01.4).
  */
@@ -33,11 +34,12 @@ class CierreTemporadaService
     /**
      * Revisa si la temporada se puede cerrar y arma el informe sin guardarlo.
      *
-     * @return array{problemas: list<string>, informe: array<string, mixed>}
+     * @return array{problemas: list<string>, avisos: list<string>, informe: array<string, mixed>}
      */
     public function revisar(Temporada $temporada): array
     {
         $problemas = [];
+        $avisos = [];
 
         if ($temporada->estado === 'cerrada') {
             $problemas[] = 'La temporada ya está cerrada: su informe final solo se consulta.';
@@ -75,11 +77,33 @@ class CierreTemporadaService
                 $problemas[] = "{$nombre}: {$problema}";
             }
 
-            $llaves = $this->liguilla->llaves($grupo, FaseTorneo::LIGUILLA);
-            $campeones = $llaves->isEmpty() ? null : $this->avances->campeones($llaves);
+            // Revisión: las tres fases finales se revisan igual; si se iniciaron en el grupo, deben tener campeón
+            $campeones = null;
+            $otrasFases = [];
 
-            if ($llaves->isNotEmpty() && $campeones === null) {
-                $problemas[] = "{$nombre}: la liguilla no ha terminado (falta el resultado oficial de la final).";
+            foreach ([FaseTorneo::LIGUILLA, FaseTorneo::CONSOLACION, FaseTorneo::CAMPEON_DE_CAMPEONES] as $tipo) {
+                $llaves = $this->liguilla->llaves($grupo, $tipo);
+
+                if ($llaves->isEmpty()) {
+                    continue;
+                }
+
+                $resultado = $this->avances->campeones($llaves);
+
+                if ($resultado === null) {
+                    $problemas[] = "{$nombre}: la fase «".FaseTorneo::NOMBRES[$tipo].'» no ha terminado (falta el resultado oficial de la final).';
+                } elseif ($tipo === FaseTorneo::LIGUILLA) {
+                    $campeones = $resultado;
+                } else {
+                    $otrasFases[] = ['tipo' => $tipo, 'nombre' => FaseTorneo::NOMBRES[$tipo], 'campeon' => (string) $resultado['campeon']->nombre, 'subcampeon' => (string) $resultado['subcampeon']->nombre];
+                }
+            }
+
+            // Revisión, recomendado 1 (pregunta para la PO): liguilla configurada que nunca se generó; se avisa sin bloquear
+            $criterios = $grupo->getAttribute('criterios_clasificacion');
+            $clasifican = is_array($criterios) ? (int) ($criterios['clasifican_liguilla'] ?? 0) : 0;
+            if ($clasifican >= 2 && $this->liguilla->llaves($grupo, FaseTorneo::LIGUILLA)->isEmpty()) {
+                $avisos[] = "{$nombre}: tiene configurada una liguilla de {$clasifican} equipos que nunca se generó. Si se cierra así, el informe dirá «Sin liguilla».";
             }
 
             [$propuesta, $problemaPropuesta] = $this->propuestaFinal($grupo);
@@ -105,12 +129,14 @@ class CierreTemporadaService
                 ])->values()->all(),
                 'campeon' => $campeones === null ? null : (string) $campeones['campeon']->nombre,
                 'subcampeon' => $campeones === null ? null : (string) $campeones['subcampeon']->nombre,
+                'otras_fases' => $otrasFases,
                 'propuesta' => $propuesta,
             ];
         }
 
         return [
             'problemas' => $problemas,
+            'avisos' => $avisos,
             'informe' => [
                 'temporada' => [
                     'id' => $temporada->id,
@@ -131,7 +157,10 @@ class CierreTemporadaService
         return $this->auditoria->conMotivo(
             'Informe final y cierre de la temporada '.$temporada->id,
             function () use ($temporada, $usuario): InformeFinalTemporada {
-                // Bloquea la temporada: dos clics a la vez no emiten dos informes ni se cruzan con otro cambio
+                // Revisión: primero los grupos y luego la temporada, el mismo orden que la liguilla, la propuesta y la
+                // corrección. Así el cierre no se cruza con ellas: esperan a que termine y, al seguir, ven la temporada
+                // cerrada (Grupo::temporadaCerradaAhora). Dos clics a la vez tampoco emiten dos informes
+                Grupo::query()->where('temporada_id', $temporada->getKey())->orderBy('id')->lockForUpdate()->get();
                 $bloqueada = Temporada::query()->whereKey($temporada->getKey())->lockForUpdate()->firstOrFail();
                 $revision = $this->revisar($bloqueada);
 

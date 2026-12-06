@@ -135,8 +135,10 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/temporadas/{temporada}/cierre', [CierreTemporadaController::class, 'show'])
             ->whereNumber('temporada')
             ->name('temporadas.cierre');
+        // Es irreversible: se pide confirmar la contraseña, como en los códigos del segundo factor
         Route::post('/temporadas/{temporada}/cierre', [CierreTemporadaController::class, 'store'])
             ->whereNumber('temporada')
+            ->middleware('password.confirm')
             ->name('temporadas.cierre.store');
         Route::get('/temporadas/{temporada}/informe-final', [CierreTemporadaController::class, 'pdf'])
             ->whereNumber('temporada')

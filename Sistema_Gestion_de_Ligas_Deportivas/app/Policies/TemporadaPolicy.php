@@ -67,17 +67,17 @@ class TemporadaPolicy
             : Response::deny('No cuenta con privilegios para modificar temporadas.');
     }
 
-    // HU-059: emitir el informe final y cerrar la temporada. Mismo rol que modificar la temporada (Presidente y
-    // Administrador General); una temporada cerrada ya no se vuelve a cerrar
+    // HU-059: emitir el informe final y cerrar la temporada con el permiso temporadas.cerrar del catálogo (SCRUM-14:
+    // Presidente y Administrador General; se puede cambiar desde HU-083). Una temporada cerrada ya no se vuelve a cerrar
     public function cerrar(User $usuario, Temporada $temporada): Response
     {
         if ($temporada->estado === 'cerrada') {
             return Response::deny('La temporada ya está cerrada: su informe final solo se consulta.');
         }
 
-        return $usuario->can('temporadas.editar')
+        return $usuario->can('temporadas.cerrar')
             ? Response::allow()
-            : Response::deny('Solo el Presidente o el Administrador General pueden emitir el informe final y cerrar la temporada.');
+            : Response::deny('No tienes permiso para emitir el informe final y cerrar la temporada.');
     }
 
     // Autorizacion para eliminar una temporada verificando que no se encuentre cerrada

@@ -5,7 +5,6 @@ namespace App\Http\Controllers;
 use App\Models\Temporada;
 use App\Models\User;
 use App\Services\CierreTemporadaService;
-use App\Services\DocumentoOficialService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -26,12 +25,14 @@ class CierreTemporadaController extends Controller
         Gate::authorize('view', $temporada);
 
         $informe = $this->cierre->informe($temporada);
+        // La revisión y la vista previa son para quien cierra; los demás solo ven el informe ya emitido
+        $puedeCerrar = $request->user()?->can('cerrar', $temporada) ?? false;
 
         return view('temporadas.cierre', [
             'temporada' => $temporada,
             'informe' => $informe,
-            'revision' => $informe === null ? $this->cierre->revisar($temporada) : null,
-            'puedeCerrar' => $request->user()?->can('cerrar', $temporada) ?? false,
+            'revision' => $informe === null && $puedeCerrar ? $this->cierre->revisar($temporada) : null,
+            'puedeCerrar' => $puedeCerrar,
         ]);
     }
 
@@ -60,7 +61,8 @@ class CierreTemporadaController extends Controller
             'informe' => $informe,
             'contenido' => $informe->contenido,
             'titulo' => 'Informe final de la temporada',
-            'folio' => DocumentoOficialService::folio('INF', (int) $informe->getKey()),
+            // Folio con la fecha de emisión: el mismo informe tiene siempre el mismo folio
+            'folio' => 'INF-'.str_pad((string) $informe->getKey(), 5, '0', STR_PAD_LEFT).'-'.$informe->emitido_en->timezone('America/Mexico_City')->format('Ymd'),
             'generado' => now('America/Mexico_City')->format('d/m/Y H:i'),
         ])
             ->setPaper('letter', 'portrait')

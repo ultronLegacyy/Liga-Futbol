@@ -241,6 +241,11 @@ class LiguillaService
             function () use ($grupo, $usuario, $tipo): void {
                 $bloqueado = Grupo::query()->whereKey($grupo->getKey())->lockForUpdate()->firstOrFail();
 
+                // HU-059: si la temporada se cerró mientras tanto, ya no se generan llaves
+                if ($bloqueado->temporadaCerradaAhora()) {
+                    throw ValidationException::withMessages(['liguilla' => 'La temporada de este grupo ya está cerrada: sus resultados solo se consultan.']);
+                }
+
                 if (LlaveLiguilla::query()->where('grupo_id', $bloqueado->id)->whereHas('fase', fn ($fase) => $fase->where('tipo', $tipo))->exists()) {
                     throw ValidationException::withMessages(['liguilla' => 'Las llaves de '.FaseTorneo::EN_TEXTO[$tipo].' de este grupo ya se generaron.']);
                 }

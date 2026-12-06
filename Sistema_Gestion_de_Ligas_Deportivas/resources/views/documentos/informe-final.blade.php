@@ -21,6 +21,9 @@
         <table class="datos">
             <tr><td class="et">Campeón</td><td>{{ $grupo['campeon'] ?? 'Sin liguilla' }}</td></tr>
             <tr><td class="et">Subcampeón</td><td>{{ $grupo['subcampeon'] ?? 'Sin liguilla' }}</td></tr>
+            @foreach ($grupo['otras_fases'] ?? [] as $fase)
+                <tr><td class="et">{{ $fase['nombre'] }}</td><td>Campeón {{ $fase['campeon'] }} · subcampeón {{ $fase['subcampeon'] }}</td></tr>
+            @endforeach
             @if ($grupo['propuesta'] !== null)
                 <tr><td class="et">Ascienden</td><td>{{ implode(', ', $grupo['propuesta']['asciende']) ?: 'Ninguno' }}</td></tr>
                 <tr><td class="et">Descienden</td><td>{{ implode(', ', $grupo['propuesta']['desciende']) ?: 'Ninguno' }}</td></tr>

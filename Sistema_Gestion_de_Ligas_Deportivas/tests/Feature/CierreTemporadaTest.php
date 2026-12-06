@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\AuditoriaLog;
+use App\Models\CedulaArbitral;
 use App\Models\Equipo;
 use App\Models\FaseTorneo;
 use App\Models\Grupo;
@@ -10,12 +11,20 @@ use App\Models\InformeFinalTemporada;
 use App\Models\Jornada;
 use App\Models\LlaveLiguilla;
 use App\Models\Partido;
+use App\Models\PropuestaAscensoDescenso;
 use App\Models\Temporada;
 use App\Models\User;
+use App\Services\AvanceLiguillaService;
+use App\Services\CorreccionResultadoService;
+use App\Services\LiguillaService;
+use App\Services\PropuestaAscensoDescensoService;
 use Database\Seeders\RoleAndPermissionSeeder;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\ValidationException;
+use Spatie\Permission\Models\Role;
+use Spatie\Permission\PermissionRegistrar;
 use Tests\Concerns\CreaGrupoConResultados;
 use Tests\TestCase;
 
@@ -45,6 +54,9 @@ class CierreTemporadaTest extends TestCase
         [$this->grupo, $this->equipos] = $this->grupoConEquipos(['A', 'B', 'C', 'D']);
         $this->jugarRolCompleto($this->grupo, array_values($this->equipos));
         $this->temporada = $this->grupo->temporada;
+
+        // Cerrar es irreversible y pide confirmar la contraseña (password.confirm): aquí ya está confirmada
+        $this->withSession(['auth.password_confirmed_at' => time()]);
     }
 
     // CA1: con todas las fases terminadas, se emite el informe y la temporada pasa a cerrada
@@ -127,7 +139,7 @@ class CierreTemporadaTest extends TestCase
 
         $fase = FaseTorneo::create(['temporada_id' => $this->temporada->id, 'tipo' => FaseTorneo::LIGUILLA]);
         LlaveLiguilla::create(['fase_id' => $fase->id, 'grupo_id' => $this->grupo->id, 'orden' => 1, 'equipo_local_id' => $this->equipos['A']->id, 'lugar_local' => 1, 'equipo_visitante_id' => $this->equipos['B']->id, 'lugar_visitante' => 2]);
-        $this->assertNoCierra('la liguilla no ha terminado (falta el resultado oficial de la final).');
+        $this->assertNoCierra('la fase «Liguilla» no ha terminado (falta el resultado oficial de la final).');
 
         [$incompleto, $e] = $this->grupoConEquipos(['E', 'F', 'G']);
         $this->resultado($incompleto, 1, $e['E'], 1, 0, $e['F']);
@@ -142,11 +154,17 @@ class CierreTemporadaTest extends TestCase
         $this->guardarPropuesta();
         $secretario = $this->usuario('Secretario');
 
-        $this->actingAs($secretario)->get(route('temporadas.cierre', $this->temporada))->assertOk()->assertDontSee('Emitir informe final y cerrar la temporada');
+        // Quien no cierra no ve la revisión ni la vista previa, solo que todavía no hay informe
+        $this->actingAs($secretario)
+            ->get(route('temporadas.cierre', $this->temporada))
+            ->assertOk()
+            ->assertSee('Esta temporada todavía no tiene informe final.')
+            ->assertDontSee('Revisión antes de cerrar')
+            ->assertDontSee('Emitir informe final y cerrar la temporada');
         $this->actingAs($secretario)
             ->post(route('temporadas.cierre.store', $this->temporada))
             ->assertForbidden()
-            ->assertSee('Solo el Presidente o el Administrador General pueden emitir el informe final y cerrar la temporada.');
+            ->assertSee('No tienes permiso para emitir el informe final y cerrar la temporada.');
         $this->actingAs($secretario)->get(route('temporadas.informe-final', $this->temporada))->assertNotFound();
         $this->assertSame('activa', $this->temporada->refresh()->estado);
 
@@ -156,8 +174,115 @@ class CierreTemporadaTest extends TestCase
         });
         $this->actingAs($this->usuario('Administrador General'))->post(route('temporadas.cierre.store', $this->temporada))->assertSessionHasNoErrors();
 
-        $this->assertNotEmpty(array_filter($consultas, fn (string $sql): bool => str_contains($sql, 'from `temporadas`') && str_contains($sql, 'for update')));
+        // Revisión, obligatorio 3: primero los grupos y después la temporada, el mismo orden que liguilla y propuesta
+        $grupos = array_key_first(array_filter($consultas, fn (string $sql): bool => str_contains($sql, 'from `grupos`') && str_contains($sql, 'for update')));
+        $temporada = array_key_first(array_filter($consultas, fn (string $sql): bool => str_contains($sql, 'from `temporadas`') && str_contains($sql, 'for update')));
+        $this->assertNotNull($grupos, 'El cierre no bloqueó los grupos.');
+        $this->assertNotNull($temporada, 'El cierre no bloqueó la temporada.');
+        $this->assertLessThan($temporada, $grupos);
         $this->assertSame('cerrada', $this->temporada->refresh()->estado);
+
+        // Revisión, recomendado 5: el Administrador tampoco vuelve a cerrar una temporada cerrada (excepción de before())
+        $this->actingAs($this->usuario('Administrador General'))
+            ->post(route('temporadas.cierre.store', $this->temporada))
+            ->assertForbidden()
+            ->assertSee('La temporada ya está cerrada: su informe final solo se consulta.');
+    }
+
+    // Revisión, obligatorio 2: la consolación y el Campeón de Campeones también deben terminar, y su campeón va al informe
+    public function test_consolacion_y_campeon_de_campeones(): void
+    {
+        $this->guardarPropuesta();
+        $e = $this->equipos;
+
+        foreach ([FaseTorneo::CONSOLACION => 'Liguilla de consolación', FaseTorneo::CAMPEON_DE_CAMPEONES => 'Campeón de Campeones'] as $tipo => $nombre) {
+            $fase = FaseTorneo::create(['temporada_id' => $this->temporada->id, 'tipo' => $tipo]);
+            $llave = LlaveLiguilla::create(['fase_id' => $fase->id, 'grupo_id' => $this->grupo->id, 'orden' => 1, 'ronda' => 1, 'equipo_local_id' => $e['C']->id, 'lugar_local' => 3, 'equipo_visitante_id' => $e['D']->id, 'lugar_visitante' => 4]);
+            $this->assertNoCierra("la fase «{$nombre}» no ha terminado (falta el resultado oficial de la final).");
+
+            $llave->update(['avanza_equipo_id' => $e['C']->id]);
+        }
+
+        $this->actingAs($this->presidente)->post(route('temporadas.cierre.store', $this->temporada))->assertSessionHasNoErrors();
+
+        $grupo = InformeFinalTemporada::query()->where('temporada_id', $this->temporada->id)->firstOrFail()->contenido['grupos'][0];
+        $this->assertSame(
+            [['Liguilla de consolación', 'C', 'D'], ['Campeón de Campeones', 'C', 'D']],
+            array_map(fn (array $fase): array => [$fase['nombre'], $fase['campeon'], $fase['subcampeon']], $grupo['otras_fases']),
+        );
+    }
+
+    // Revisión, obligatorio 3: si el cierre termina mientras otra operación espera el grupo, esa operación ya no escribe
+    public function test_operaciones_del_grupo_respetan_un_cierre_que_termino_antes(): void
+    {
+        $this->guardarPropuesta();
+        $cedula = CedulaArbitral::query()->whereHas('partido.jornada', fn ($jornada) => $jornada->where('grupo_id', $this->grupo->id))->firstOrFail();
+        $grupo = Grupo::query()->with('temporada')->findOrFail($this->grupo->id);
+
+        // La política ya se revisó con la temporada abierta; el cierre termina antes de que la operación bloquee el grupo
+        $this->temporada->update(['estado' => 'cerrada']);
+        $mensaje = 'La temporada de este grupo ya está cerrada: sus resultados solo se consultan.';
+
+        foreach ([
+            'liguilla' => fn () => app(LiguillaService::class)->generar($grupo, $this->presidente),
+            'propuesta' => fn () => app(PropuestaAscensoDescensoService::class)->generar($grupo, $this->presidente),
+            'ronda' => fn () => app(AvanceLiguillaService::class)->crearRonda($grupo, '2026-12-20', '2026-12-21', $this->presidente),
+        ] as $campo => $operacion) {
+            try {
+                $operacion();
+                $this->fail("La operación «{$campo}» escribió sobre una temporada cerrada.");
+            } catch (ValidationException $error) {
+                $this->assertSame([$mensaje], $error->errors()[$campo]);
+            }
+        }
+
+        // La corrección leyó el grupo antes del cierre (estaCerrado() en memoria) y aun así se detiene
+        $cedulaCargada = CedulaArbitral::query()->with('partido.jornada.grupo.temporada')->findOrFail($cedula->id);
+        $cedulaCargada->partido->jornada->grupo->temporada->estado = 'activa';
+        try {
+            app(CorreccionResultadoService::class)->corregir($cedulaCargada, 9, 9, 'Corrección durante el cierre', [$cedula->goles_local, $cedula->goles_visitante]);
+            $this->fail('La corrección escribió sobre una temporada cerrada.');
+        } catch (ValidationException $error) {
+            $this->assertNotEmpty($error->errors()['goles_local']);
+        }
+
+        $this->assertSame(0, LlaveLiguilla::query()->where('grupo_id', $this->grupo->id)->count());
+        $this->assertSame(1, PropuestaAscensoDescenso::query()->where('grupo_id', $this->grupo->id)->max('version'));
+        $this->assertNotSame(9, $cedula->refresh()->goles_local);
+    }
+
+    // Revisión, obligatorio 4: el cierre usa el permiso temporadas.cerrar, que se puede quitar desde HU-083
+    public function test_sin_el_permiso_temporadas_cerrar_no_cierra(): void
+    {
+        $this->guardarPropuesta();
+        Role::findByName('Presidente')->revokePermissionTo('temporadas.cerrar');
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
+
+        $this->actingAs($this->presidente->fresh())
+            ->post(route('temporadas.cierre.store', $this->temporada))
+            ->assertForbidden()
+            ->assertSee('No tienes permiso para emitir el informe final y cerrar la temporada.');
+        $this->assertSame('activa', $this->temporada->refresh()->estado);
+    }
+
+    // Revisión, obligatorio 5 y recomendados: 403 en español sin temporadas.ver, partido cancelado y contraseña
+    public function test_mensajes_cancelados_y_confirmacion_de_contrasena(): void
+    {
+        $tesorero = $this->usuario('Tesorero');
+        foreach (['temporadas.cierre', 'temporadas.informe-final'] as $ruta) {
+            $this->actingAs($tesorero)->get(route($ruta, $this->temporada))->assertForbidden()->assertSee('No cuenta con privilegios para consultar el detalle de la temporada.');
+        }
+
+        // Un partido cancelado no cuenta como pendiente
+        $this->guardarPropuesta();
+        $jornada = Jornada::query()->create(['grupo_id' => $this->grupo->id, 'numero_jornada' => 98, 'fecha_inicio' => '2026-11-28', 'fecha_fin' => '2026-11-29']);
+        Partido::create(['jornada_id' => $jornada->id, 'equipo_local_id' => $this->equipos['C']->id, 'equipo_visitante_id' => $this->equipos['D']->id, 'estado' => Partido::ESTADO_CANCELADO]);
+        $this->actingAs($this->presidente)->get(route('temporadas.cierre', $this->temporada))->assertSee('Todas las fases terminaron');
+
+        // Sin confirmar la contraseña, el cierre manda a confirmarla y no cierra
+        $this->flushSession();
+        $this->actingAs($this->presidente)->post(route('temporadas.cierre.store', $this->temporada))->assertRedirect(route('password.confirm'));
+        $this->assertSame('activa', $this->temporada->refresh()->estado);
     }
 
     private function guardarPropuesta(): void

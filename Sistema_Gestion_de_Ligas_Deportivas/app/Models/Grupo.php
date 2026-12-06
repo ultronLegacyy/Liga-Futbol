@@ -47,6 +47,16 @@ class Grupo extends Model
         return $this->temporada?->estado === 'cerrada';
     }
 
+    /**
+     * HU-059 (revisión): estado de la temporada leído de la base con bloqueo compartido. Se llama con el grupo ya
+     * bloqueado, así un cierre que terminó mientras tanto se nota. Orden de bloqueos: grupo y luego temporada, el
+     * mismo que usa el cierre, para no interbloquearse.
+     */
+    public function temporadaCerradaAhora(): bool
+    {
+        return Temporada::query()->whereKey($this->temporada_id)->sharedLock()->value('estado') === 'cerrada';
+    }
+
     /** @return BelongsTo<Categoria, $this> */
     public function categoria(): BelongsTo
     {

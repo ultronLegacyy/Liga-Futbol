@@ -39,6 +39,8 @@
                 Descargar informe final (PDF)
             </a>
         </section>
+    @elseif ($revision === null)
+        <p class="text-sm text-gray-300">Esta temporada todavía no tiene informe final. Lo emite quien tiene permiso de cerrar la temporada.</p>
     @else
         <section aria-labelledby="titulo-revision" class="space-y-4">
             <h3 id="titulo-revision" class="text-lg font-semibold text-white">Revisión antes de cerrar</h3>
@@ -56,10 +58,24 @@
                 <p class="text-sm text-gray-300">Todas las fases terminaron. Vista previa del informe; nada se guarda hasta confirmar.</p>
             @endif
 
+            @if ($revision['avisos'] !== [])
+                <div class="rounded-lg border border-sky-500/30 bg-sky-500/10 p-4 text-sm text-sky-200">
+                    <p class="font-semibold">Revisa antes de cerrar:</p>
+                    <ul class="mt-2 list-disc space-y-1 pl-5">
+                        @foreach ($revision['avisos'] as $aviso)
+                            <li>{{ $aviso }}</li>
+                        @endforeach
+                    </ul>
+                </div>
+            @endif
+
             @foreach ($revision['informe']['grupos'] as $grupo)
                 <div class="rounded-lg border border-gray-700 p-4 text-sm text-gray-300">
                     <p class="font-semibold text-white">{{ $grupo['nombre'] }}</p>
                     <p>Campeón: {{ $grupo['campeon'] ?? 'Sin liguilla' }} · Subcampeón: {{ $grupo['subcampeon'] ?? 'Sin liguilla' }}</p>
+                    @foreach ($grupo['otras_fases'] ?? [] as $fase)
+                        <p>{{ $fase['nombre'] }}: campeón {{ $fase['campeon'] }} · subcampeón {{ $fase['subcampeon'] }}</p>
+                    @endforeach
                     @if ($grupo['propuesta'] !== null)
                         <p>Ascienden: {{ implode(', ', $grupo['propuesta']['asciende']) ?: 'Ninguno' }} · Descienden: {{ implode(', ', $grupo['propuesta']['desciende']) ?: 'Ninguno' }} (propuesta versión {{ $grupo['propuesta']['version'] }})</p>
                     @endif
