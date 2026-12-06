@@ -118,7 +118,7 @@
                                 <legend class="text-sm font-semibold text-white">{{ $caso === 'ascenso' ? 'Ascenso' : 'Descenso' }}: elige {{ $cupos }} equipo(s) que {{ $caso === 'ascenso' ? 'suben' : 'bajan' }}</legend>
                                 @foreach ($empatados as $empatado)
                                     <label class="flex items-center gap-2 text-sm text-gray-300">
-                                        <input type="checkbox" name="{{ $caso }}[]" value="{{ $empatado->equipo_id }}" @checked(in_array((string) $empatado->equipo_id, (array) old($caso, []), true)) class="rounded border-gray-600 bg-gray-900 text-green-600 focus:ring-green-400">
+                                        <input type="checkbox" name="{{ $caso }}[]" value="{{ $empatado->equipo_id }}" @checked(is_array(old($caso)) && in_array((string) $empatado->equipo_id, array_filter(old($caso), 'is_scalar'), false)) class="rounded border-gray-600 bg-gray-900 text-green-600 focus:ring-green-400">
                                         {{ $empatado->equipo?->nombre }}
                                     </label>
                                 @endforeach
@@ -126,7 +126,7 @@
                         @endforeach
                         <div>
                             <label for="motivo" class="block text-sm font-medium text-gray-300">Motivo de la validación</label>
-                            <textarea id="motivo" name="motivo" rows="2" required minlength="3" maxlength="1000" class="mt-1 w-full rounded-lg border border-gray-600 bg-gray-900 text-white text-sm focus:outline-none focus:ring-2 focus:ring-green-400">{{ old('motivo') }}</textarea>
+                            <textarea id="motivo" name="motivo" rows="2" required minlength="3" maxlength="1000" class="mt-1 w-full rounded-lg border border-gray-600 bg-gray-900 text-white text-sm focus:outline-none focus:ring-2 focus:ring-green-400">{{ is_string(old('motivo')) ? old('motivo') : '' }}</textarea>
                         </div>
                         <button type="submit" class="px-4 py-2 bg-green-600 text-white text-sm font-medium rounded-lg hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-green-400">
                             Validar casos

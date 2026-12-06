@@ -2,6 +2,7 @@
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 // HU-058 (RF-11.4): los casos que la regla no resuelve sola (empate en el corte) quedan «por validar»; la validación
@@ -20,6 +21,14 @@ return new class () extends Migration {
 
     public function down(): void
     {
+        // Revisión: con renglones «por_validar» el enum anterior no los admite; se detiene antes de tocar la tabla
+        // para que el rollback no quede a medias ni borre decisiones pendientes sin avisar
+        $pendientes = DB::table('propuestas_ascenso_descenso')->where('movimiento', 'por_validar')->count();
+
+        if ($pendientes > 0) {
+            throw new RuntimeException("No se puede revertir: hay {$pendientes} renglón(es) de ascenso y descenso por validar. Valídalos o elimínalos antes del rollback.");
+        }
+
         Schema::table('propuestas_ascenso_descenso', function (Blueprint $table) {
             $table->dropConstrainedForeignId('validada_por_id');
             $table->dropColumn(['caso', 'motivo_validacion', 'validada_desde_version']);
