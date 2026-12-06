@@ -7,8 +7,10 @@ use App\Models\Equipo;
 use App\Models\Grupo;
 use App\Models\PropuestaAscensoDescenso;
 use App\Models\User;
+use App\Services\PropuestaAscensoDescensoService;
 use Database\Seeders\RoleAndPermissionSeeder;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Tests\Concerns\CreaGrupoConResultados;
 use Tests\TestCase;
@@ -149,6 +151,62 @@ class ValidacionManualAscensoDescensoTest extends TestCase
             ->post($ruta, $datos)
             ->assertForbidden()
             ->assertSee('La temporada de este grupo está cerrada: ya no se generan propuestas de ascenso y descenso.');
+
+        $this->assertSame(1, PropuestaAscensoDescenso::query()->where('grupo_id', $this->grupo->id)->max('version'));
+    }
+
+    // Revisión, obligatorio 2: un motivo enviado como arreglo se rechaza y la pantalla vuelve a abrir (sin 500)
+    public function test_motivo_como_arreglo_no_rompe_la_pantalla(): void
+    {
+        $this->actingAs($this->presidente)->post(route('grupos.ascenso-descenso.store', $this->grupo));
+        $pantalla = route('grupos.ascenso-descenso', $this->grupo);
+
+        foreach ([['x'], ['a' => 'x']] as $motivo) {
+            $this->actingAs($this->presidente)
+                ->from($pantalla)
+                ->post(route('grupos.ascenso-descenso.validar', $this->grupo), ['version' => 1, 'descenso' => [['x']], 'motivo' => $motivo])
+                ->assertRedirect($pantalla)
+                ->assertSessionHasErrors(['motivo' => 'El motivo de la validación no es válido.']);
+
+            $this->actingAs($this->presidente)->get($pantalla)->assertOk()->assertSee('Validar casos');
+        }
+    }
+
+    // Revisión, obligatorio 3: sin permiso es 403 con el mensaje en español, aunque los datos sean inválidos
+    public function test_sin_permiso_es_403_aun_con_datos_invalidos(): void
+    {
+        $this->actingAs($this->presidente)->post(route('grupos.ascenso-descenso.store', $this->grupo));
+
+        foreach (['Secretario', 'Tesorero', 'Jugador'] as $rol) {
+            $this->actingAs($this->usuario($rol))
+                ->post(route('grupos.ascenso-descenso.validar', $this->grupo), ['version' => 'x', 'motivo' => ''])
+                ->assertForbidden()
+                ->assertSee('Solo el Presidente o el Administrador General pueden generar propuestas de ascenso y descenso.');
+        }
+    }
+
+    // Revisión, recomendado 2: la validación bloquea el grupo, así dos validaciones a la vez no crean dos versiones
+    public function test_validar_bloquea_el_grupo(): void
+    {
+        $this->actingAs($this->presidente)->post(route('grupos.ascenso-descenso.store', $this->grupo));
+        $consultas = [];
+        DB::listen(function ($consulta) use (&$consultas): void {
+            $consultas[] = strtolower($consulta->sql);
+        });
+
+        app(PropuestaAscensoDescensoService::class)->validar($this->grupo, 1, ['descenso' => [$this->equipos['D']->id]], 'Prueba del bloqueo', $this->presidente);
+
+        $this->assertNotEmpty(array_filter($consultas, fn (string $sql): bool => str_contains($sql, 'from `grupos`') && str_contains($sql, 'for update')));
+    }
+
+    // Revisión, recomendado 5: elegir equipos para un caso que no está pendiente se rechaza
+    public function test_elegir_para_un_caso_sin_pendientes_se_rechaza(): void
+    {
+        $this->actingAs($this->presidente)->post(route('grupos.ascenso-descenso.store', $this->grupo));
+
+        $this->actingAs($this->presidente)
+            ->post(route('grupos.ascenso-descenso.validar', $this->grupo), ['version' => 1, 'ascenso' => [$this->equipos['A']->id], 'descenso' => [$this->equipos['D']->id], 'motivo' => 'Ascenso de más'])
+            ->assertSessionHasErrors(['ascenso' => 'Esta versión no tiene casos de ascenso por validar: no elijas equipos para el ascenso.']);
 
         $this->assertSame(1, PropuestaAscensoDescenso::query()->where('grupo_id', $this->grupo->id)->max('version'));
     }

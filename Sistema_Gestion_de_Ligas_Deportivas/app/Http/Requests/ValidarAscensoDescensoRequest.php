@@ -2,15 +2,24 @@
 
 namespace App\Http\Requests;
 
+use App\Models\Grupo;
+use App\Models\PropuestaAscensoDescenso;
+use Illuminate\Auth\Access\Response;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Facades\Gate;
 
 // HU-058 (RF-11.4): validación manual de los casos de ascenso y descenso que la regla no resolvió sola
 class ValidarAscensoDescensoRequest extends FormRequest
 {
-    // La autorización la hace el controlador con PropuestaAscensoDescensoPolicy
-    public function authorize(): bool
+    // Revisión: la política se aplica antes de validar los datos, así quien no tiene permiso recibe 403 aunque mande
+    // datos inválidos. Gate::inspect conserva el mensaje en español de PropuestaAscensoDescensoPolicy
+    public function authorize(): Response
     {
-        return true;
+        $grupo = $this->route('grupo');
+
+        return $grupo instanceof Grupo
+            ? Gate::forUser($this->user())->inspect('create', [PropuestaAscensoDescenso::class, $grupo])
+            : Response::deny('No se encontró el grupo de la propuesta.');
     }
 
     /**

@@ -169,6 +169,13 @@ class PropuestaAscensoDescensoService
                     throw ValidationException::withMessages(['validacion' => 'Esta versión no tiene casos por validar.']);
                 }
 
+                // Revisión: elegir equipos para un caso que no está pendiente se rechaza en vez de ignorarlo
+                foreach (['ascenso', 'descenso'] as $caso) {
+                    if (($elegidos[$caso] ?? []) !== [] && ! $pendientes->has($caso)) {
+                        throw ValidationException::withMessages([$caso => "Esta versión no tiene casos de {$caso} por validar: no elijas equipos para el {$caso}."]);
+                    }
+                }
+
                 $seccion = $renglones->firstOrFail()->reglas_ascenso_descenso;
                 $decididos = [];
 

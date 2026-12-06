@@ -2,10 +2,10 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\ValidarAscensoDescensoRequest;
 use App\Models\Grupo;
 use App\Models\PropuestaAscensoDescenso;
 use App\Models\User;
-use App\Http\Requests\ValidarAscensoDescensoRequest;
 use App\Services\PropuestaAscensoDescensoService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
