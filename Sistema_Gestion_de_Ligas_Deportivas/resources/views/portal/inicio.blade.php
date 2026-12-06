@@ -300,7 +300,7 @@
                                 <div class="abajo">
                                     <p class="equipos">{{ $partido->local?->nombre ?? 'Por definir' }} vs. {{ $partido->visitante?->nombre ?? 'Por definir' }}</p>
                                     <p class="cuando">{{ $partido->fecha_partido?->locale('es')->translatedFormat('D j') }}{{ $partido->hora_partido ? ' · '.substr($partido->hora_partido, 0, 5).' h' : '' }}</p>
-                                    <p class="donde">{{ $partido->cancha?->nombre ?? 'Cancha por confirmar' }}{{ $categoriaPartido ? ' · '.$categoriaPartido->nombre : '' }}</p>
+                                    <p class="donde">{{ $partido->cancha?->nombre ?? 'Cancha por confirmar' }}{{ $categoriaPartido ? ' · '.$categoriaPartido->nombre : '' }}{{ $partido->jornada?->grupo?->temporada?->esEspecial() ? ' · '.$partido->jornada->grupo->temporada->etiquetaTipo() : '' }}</p>
                                 </div>
                             </li>
                         @endforeach
@@ -376,12 +376,12 @@
                 <div class="pestanas" role="group" aria-label="Elegir tabla">
                     @foreach ($grupos as $grupo)
                         <input type="radio" name="tabla" id="tab-{{ $grupo->id }}" @checked($loop->first)>
-                        <label for="tab-{{ $grupo->id }}">{{ $grupo->categoria?->nombre }} · {{ $grupo->nombre }}</label>
+                        <label for="tab-{{ $grupo->id }}">{{ $grupo->categoria?->nombre }} · {{ $grupo->nombre }}{{ $grupo->temporada?->esEspecial() ? ' · '.$grupo->temporada->etiquetaTipo() : '' }}</label>
                     @endforeach
                 </div>
                 @foreach ($grupos as $grupo)
                     <div class="panel-tabla" id="panel-{{ $grupo->id }}">
-                        <h3>{{ $grupo->categoria?->nombre }} · {{ $grupo->nombre }}</h3>
+                        <h3>{{ $grupo->categoria?->nombre }} · {{ $grupo->nombre }}{{ $grupo->temporada?->esEspecial() ? ' · '.$grupo->temporada->etiquetaTipo() : '' }}</h3>
                         <div class="fila cabeza"><span>#</span><span>Equipo</span><span class="num">PJ</span><span class="num">DG</span><span class="num">PTS</span></div>
                         @foreach ($tablas[$grupo->id] ?? [] as $fila)
                             <div class="fila {{ $loop->first ? 'lider' : '' }}">

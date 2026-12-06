@@ -255,6 +255,10 @@
                                         <dt>Categoría</dt>
                                         <dd>{{ $categoria->nombre }} ({{ $categoria->rama }})@if ($partido->jornada?->grupo?->nombre) · {{ $partido->jornada->grupo->nombre }}@endif</dd>
                                     @endif
+                                    @if ($partido->jornada?->grupo?->temporada?->esEspecial())
+                                        <dt>Torneo</dt>
+                                        <dd>{{ $partido->jornada->grupo->temporada->etiquetaTipo() }} · {{ $partido->jornada->grupo->temporada->nombre }}</dd>
+                                    @endif
                                     <dt>Jornada</dt>
                                     <dd>{{ $partido->jornada?->numero_jornada }}</dd>
                                 </dl>

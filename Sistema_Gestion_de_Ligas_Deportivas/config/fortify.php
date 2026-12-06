@@ -110,7 +110,7 @@ return [
     */
 
     'features' => [
-        Features::registration(),
+        // Sin registro público: las cuentas las crea el Administrador General (HU-071; decisión de Daniel, Sprint 8)
         // El restablecimiento de contraseña usa un flujo propio (HU-003): RecuperacionContrasenaController
 
         // Features::emailVerification(),

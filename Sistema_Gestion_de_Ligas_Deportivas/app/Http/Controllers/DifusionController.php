@@ -121,9 +121,10 @@ class DifusionController extends Controller
         // Solo grupos con tabla de la temporada en curso, igual que /resultados-y-tablas
         $grupo = $this->grupos()->firstWhere('id', $this->idGrupo($request));
         abort_if($grupo === null, 404, 'Ese grupo no tiene tabla de posiciones en la temporada en curso.');
-        $grupo->loadMissing('categoria:id,nombre');
+        $grupo->loadMissing(['categoria:id,nombre', 'temporada:id,nombre,tipo,tipo_detalle']);
+        $prefijo = $grupo->temporada?->esEspecial() ? $grupo->temporada->etiquetaTipo().' ' : '';
 
-        return [$this->difusion->tabla($grupo), ($grupo->categoria->nombre ?? '').' '.$grupo->nombre];
+        return [$this->difusion->tabla($grupo), $prefijo.($grupo->categoria->nombre ?? '').' '.$grupo->nombre];
     }
 
     // ?grupo=3; un arreglo (?grupo[]=3) u otro valor no numérico no se convierte en «1», cuenta como ninguno

@@ -48,7 +48,15 @@ class DifusionService
         $hora = fn (Partido $partido): string => $partido->hora_partido !== null ? substr((string) $partido->hora_partido, 0, 5) : 'Por confirmar';
         $local = fn (Partido $partido): string => $partido->local->nombre ?? 'Por definir';
         $visitante = fn (Partido $partido): string => $partido->visitante->nombre ?? 'Por definir';
-        $sede = fn (Partido $partido): string => trim(($partido->cancha->nombre ?? 'Cancha por confirmar').' · '.($partido->jornada->grupo->categoria->nombre ?? ''), ' ·');
+        $categoria = function (Partido $partido): string {
+            $nombre = $partido->jornada->grupo->categoria->nombre ?? '';
+            $temporada = $partido->jornada->grupo->temporada;
+
+            return $temporada?->esEspecial()
+                ? trim($temporada->etiquetaTipo().' · '.$nombre, ' ·')
+                : $nombre;
+        };
+        $sede = fn (Partido $partido): string => trim(($partido->cancha->nombre ?? 'Cancha por confirmar').' · '.$categoria($partido), ' ·');
 
         $secciones = [];
         foreach ($this->programacion->semana($lunes) as $dia => $partidos) {
@@ -66,7 +74,7 @@ class DifusionService
                     $hora($partido),
                     $local($partido).' vs. '.$visitante($partido),
                     $partido->cancha->nombre ?? 'Por confirmar',
-                    $partido->jornada->grupo->categoria->nombre ?? '',
+                    $categoria($partido),
                     $this->estado($partido),
                 ])->values()->all(),
                 // En la imagen de 1080 px cada equipo va en su renglón (nunca se recorta) y la cancha y la categoría
@@ -129,7 +137,8 @@ class DifusionService
      */
     public function tabla(Grupo $grupo): array
     {
-        $grupo->loadMissing('categoria:id,nombre');
+        $grupo->loadMissing(['categoria:id,nombre', 'temporada:id,nombre,tipo,tipo_detalle']);
+        $prefijoTorneo = $grupo->temporada?->esEspecial() ? $grupo->temporada->etiquetaTipo().' · ' : '';
         $filas = $this->resultados->tabla($grupo)
             ->map(fn (TablaPosicion $fila): array => [
                 (string) $fila->posicion,
@@ -149,7 +158,7 @@ class DifusionService
         return [
             'tipo' => 'tabla',
             'titulo' => 'Tabla de posiciones',
-            'subtitulo' => trim(($grupo->categoria->nombre ?? '').' · '.$grupo->nombre, ' ·').' · al '.$this->fecha($this->hoy(), 'j \d\e F \d\e Y'),
+            'subtitulo' => $prefijoTorneo.trim(($grupo->categoria->nombre ?? '').' · '.$grupo->nombre, ' ·').' · al '.$this->fecha($this->hoy(), 'j \d\e F \d\e Y'),
             'secciones' => $filas === [] ? [] : [[
                 'titulo' => $grupo->categoria->nombre ?? $grupo->nombre,
                 'columnas' => [

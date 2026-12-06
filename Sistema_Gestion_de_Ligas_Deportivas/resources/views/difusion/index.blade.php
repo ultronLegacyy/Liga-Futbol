@@ -68,7 +68,7 @@
                     <label for="grupo" class="mb-1 block text-sm text-gray-300">Grupo</label>
                     <select id="grupo" name="grupo" class="rounded-lg border border-gray-600 bg-gray-900 p-2.5 text-white">
                         @foreach ($grupos as $opcion)
-                            <option value="{{ $opcion->id }}" @selected($grupo?->id === $opcion->id)>{{ $opcion->categoria?->nombre }} · {{ $opcion->nombre }}</option>
+                            <option value="{{ $opcion->id }}" @selected($grupo?->id === $opcion->id)>{{ $opcion->temporada?->esEspecial() ? $opcion->temporada->etiquetaTipo().' · ' : '' }}{{ $opcion->categoria?->nombre }} · {{ $opcion->nombre }}</option>
                         @endforeach
                     </select>
                 </div>

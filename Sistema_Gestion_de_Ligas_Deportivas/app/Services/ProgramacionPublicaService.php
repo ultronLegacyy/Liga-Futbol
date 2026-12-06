@@ -53,8 +53,9 @@ class ProgramacionPublicaService
                 'visitante:id,nombre',
                 'cancha:id,nombre,direccion_ubicacion',
                 'jornada:id,grupo_id,numero_jornada',
-                'jornada.grupo:id,categoria_id,nombre',
+                'jornada.grupo:id,categoria_id,temporada_id,nombre',
                 'jornada.grupo.categoria:id,nombre,rama',
+                'jornada.grupo.temporada:id,nombre,tipo,tipo_detalle',
                 // Respuesta 53: la fecha anterior de un partido reprogramado (la más reciente primero)
                 'reprogramaciones' => fn (HasMany $consulta) => $this->conCambioDeFecha($consulta)
                     ->select(['id', 'partido_id', 'fecha_anterior', 'hora_anterior', 'fecha_nueva', 'hora_nueva', 'created_at'])
@@ -157,8 +158,9 @@ class ProgramacionPublicaService
                 'visitante:id,nombre',
                 'cancha:id,nombre',
                 'jornada:id,grupo_id,numero_jornada',
-                'jornada.grupo:id,categoria_id,nombre',
+                'jornada.grupo:id,categoria_id,temporada_id,nombre',
                 'jornada.grupo.categoria:id,nombre,rama',
+                'jornada.grupo.temporada:id,nombre,tipo,tipo_detalle',
                 'cedula' => fn ($cedula) => $cedula->oficiales()->select('id', 'partido_id', 'goles_local', 'goles_visitante', 'estado', 'validada_en'),
             ])
             ->orderBy('fecha_partido')
