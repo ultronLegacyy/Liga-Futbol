@@ -118,7 +118,7 @@
                                 <legend class="text-sm font-semibold text-white">{{ $caso === 'ascenso' ? 'Ascenso' : 'Descenso' }}: elige {{ $cupos }} equipo(s) que {{ $caso === 'ascenso' ? 'suben' : 'bajan' }}</legend>
                                 @foreach ($empatados as $empatado)
                                     <label class="flex items-center gap-2 text-sm text-gray-300">
-                                        <input type="checkbox" name="{{ $caso }}[]" value="{{ $empatado->equipo_id }}" @checked(is_array(old($caso)) && in_array((string) $empatado->equipo_id, array_filter(old($caso), 'is_scalar'), false)) class="rounded border-gray-600 bg-gray-900 text-green-600 focus:ring-green-400">
+                                        <input type="checkbox" name="{{ $caso }}[]" value="{{ $empatado->equipo_id }}" @checked(is_array(old($caso)) && in_array((string) $empatado->equipo_id, old($caso), true)) class="rounded border-gray-600 bg-gray-900 text-green-600 focus:ring-green-400">
                                         {{ $empatado->equipo?->nombre }}
                                     </label>
                                 @endforeach

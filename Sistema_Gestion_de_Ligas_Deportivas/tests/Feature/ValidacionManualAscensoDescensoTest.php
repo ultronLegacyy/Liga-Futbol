@@ -12,6 +12,8 @@ use Database\Seeders\RoleAndPermissionSeeder;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Schema;
+use RuntimeException;
 use Tests\Concerns\CreaGrupoConResultados;
 use Tests\TestCase;
 
@@ -209,6 +211,40 @@ class ValidacionManualAscensoDescensoTest extends TestCase
             ->assertSessionHasErrors(['ascenso' => 'Esta versión no tiene casos de ascenso por validar: no elijas equipos para el ascenso.']);
 
         $this->assertSame(1, PropuestaAscensoDescenso::query()->where('grupo_id', $this->grupo->id)->max('version'));
+    }
+
+    // Segunda revisión, recomendado 1: con renglones por validar el rollback se detiene antes de tocar la tabla
+    public function test_la_migracion_no_se_revierte_con_casos_por_validar(): void
+    {
+        $this->actingAs($this->presidente)->post(route('grupos.ascenso-descenso.store', $this->grupo));
+        $migracion = require database_path('migrations/2026_12_03_100000_agregar_validacion_manual_a_propuestas_ascenso_descenso.php');
+
+        try {
+            $migracion->down();
+            $this->fail('El rollback siguió con casos por validar.');
+        } catch (RuntimeException $error) {
+            $this->assertStringContainsString('No se puede revertir: hay 3 renglón(es) de ascenso y descenso por validar.', $error->getMessage());
+        }
+
+        $this->assertTrue(Schema::hasColumns('propuestas_ascenso_descenso', ['caso', 'motivo_validacion', 'validada_por_id', 'validada_desde_version']));
+        $this->assertCount(4, $this->version(1));
+    }
+
+    // Segunda revisión, recomendado 2: tras un error solo se vuelve a marcar el equipo que se había elegido
+    public function test_tras_un_error_se_conserva_solo_el_equipo_elegido(): void
+    {
+        $this->actingAs($this->presidente)->post(route('grupos.ascenso-descenso.store', $this->grupo));
+        $pantalla = route('grupos.ascenso-descenso', $this->grupo);
+
+        foreach ([[[(string) $this->equipos['C']->id], 1], [[true], 0]] as [$elegidos, $marcadas]) {
+            $html = (string) $this->actingAs($this->presidente)
+                ->withSession(['_old_input' => ['descenso' => $elegidos]])
+                ->get($pantalla)
+                ->assertOk()
+                ->getContent();
+
+            $this->assertSame($marcadas, preg_match_all('/name="descenso\[\]" value="\d+"\s+checked/', $html));
+        }
     }
 
     /**
