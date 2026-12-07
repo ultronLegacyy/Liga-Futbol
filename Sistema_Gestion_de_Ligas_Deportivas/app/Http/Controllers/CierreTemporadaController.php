@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Temporada;
 use App\Models\User;
 use App\Services\CierreTemporadaService;
+use App\Services\DocumentoOficialService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -62,7 +63,7 @@ class CierreTemporadaController extends Controller
             'contenido' => $informe->contenido,
             'titulo' => 'Informe final de la temporada',
             // Folio con la fecha de emisión: el mismo informe tiene siempre el mismo folio
-            'folio' => 'INF-'.str_pad((string) $informe->getKey(), 5, '0', STR_PAD_LEFT).'-'.$informe->emitido_en->timezone('America/Mexico_City')->format('Ymd'),
+            'folio' => DocumentoOficialService::folio('INF', (int) $informe->getKey(), $informe->emitido_en),
             'generado' => now('America/Mexico_City')->format('d/m/Y H:i'),
         ])
             ->setPaper('letter', 'portrait')

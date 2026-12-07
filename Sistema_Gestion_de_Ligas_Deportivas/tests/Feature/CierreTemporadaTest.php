@@ -16,10 +16,12 @@ use App\Models\Temporada;
 use App\Models\User;
 use App\Services\AvanceLiguillaService;
 use App\Services\CorreccionResultadoService;
+use App\Services\DocumentoOficialService;
 use App\Services\LiguillaService;
 use App\Services\PropuestaAscensoDescensoService;
 use Database\Seeders\RoleAndPermissionSeeder;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\ValidationException;
@@ -249,6 +251,46 @@ class CierreTemporadaTest extends TestCase
         $this->assertSame(0, LlaveLiguilla::query()->where('grupo_id', $this->grupo->id)->count());
         $this->assertSame(1, PropuestaAscensoDescenso::query()->where('grupo_id', $this->grupo->id)->max('version'));
         $this->assertNotSame(9, $cedula->refresh()->goles_local);
+    }
+
+    // Segunda revisión, obligatorio 1: la temporada se bloquea en exclusiva y siempre después del grupo. Con un bloqueo
+    // compartido, dos grupos de la misma temporada que generan sus llaves a la vez se interbloquean
+    public function test_las_operaciones_bloquean_el_grupo_y_luego_la_temporada_en_exclusiva(): void
+    {
+        $configuracion = ['formato_competencia' => 'todos_contra_todos', 'criterios_clasificacion' => ['clasifican_liguilla' => 2, 'clasifican_consolacion' => 0]];
+        $this->grupo->update($configuracion);
+
+        $bloqueos = [];
+        DB::listen(function ($consulta) use (&$bloqueos): void {
+            if (preg_match('/from `(grupos|temporadas)`.*(for update|lock in share mode|for share)/i', $consulta->sql, $partes) === 1) {
+                $bloqueos[] = $partes[1].' '.strtolower($partes[2]);
+            }
+        });
+
+        app(PropuestaAscensoDescensoService::class)->generar($this->grupo, $this->presidente);
+        $this->assertSame(['grupos for update', 'temporadas for update'], array_slice($bloqueos, 0, 2));
+        $this->assertNotContains('temporadas lock in share mode', $bloqueos);
+
+        $bloqueos = [];
+        app(LiguillaService::class)->generar($this->grupo, $this->presidente);
+        $this->assertSame(['grupos for update', 'temporadas for update'], array_slice($bloqueos, 0, 2));
+        $this->assertNotContains('temporadas lock in share mode', $bloqueos);
+        $this->assertSame(1, LlaveLiguilla::query()->where('grupo_id', $this->grupo->id)->count());
+
+        // La configuración del grupo (HU-008) sigue el mismo orden, para no cruzarse con el cierre ni con las llaves
+        $bloqueos = [];
+        $this->actingAs($this->usuario('Administrador General'))->put(route('grupos.configuracion.update', $this->grupo), $configuracion);
+        $this->assertSame('grupos for update', $bloqueos[0] ?? null);
+        $this->assertStringStartsWith('temporadas', $bloqueos[1] ?? '');
+    }
+
+    // Segunda revisión, recomendado 1: el folio usa la fecha de emisión en hora de México, no la de la descarga
+    public function test_el_folio_usa_la_fecha_de_emision(): void
+    {
+        $this->assertSame('INF-00007-20261206', DocumentoOficialService::folio('INF', 7, Carbon::parse('2026-12-07 03:00:00', 'UTC')));
+
+        $this->travelTo(Carbon::parse('2026-12-20 18:00:00', 'UTC'));
+        $this->assertSame('EC-00007-20261220', DocumentoOficialService::folio('EC', 7));
     }
 
     // Revisión, obligatorio 4: el cierre usa el permiso temporadas.cerrar, que se puede quitar desde HU-083

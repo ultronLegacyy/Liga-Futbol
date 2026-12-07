@@ -107,6 +107,9 @@ class GrupoController extends Controller
         ]);
 
         DB::transaction(function () use ($grupo, $datos): void {
+            // HU-059: primero el grupo y luego la temporada, el mismo orden que el cierre y la liguilla
+            Grupo::query()->whereKey($grupo->getKey())->lockForUpdate()->firstOrFail();
+
             // La temporada no se cierra mientras se guarda; si ya se cerró, se rechaza el cambio
             $temporada = Temporada::query()->whereKey($grupo->temporada_id)->sharedLock()->firstOrFail();
             Gate::authorize('update', $grupo->setRelation('temporada', $temporada));

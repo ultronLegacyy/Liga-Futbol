@@ -48,13 +48,14 @@ class Grupo extends Model
     }
 
     /**
-     * HU-059 (revisión): estado de la temporada leído de la base con bloqueo compartido. Se llama con el grupo ya
+     * HU-059 (revisión): estado de la temporada leído de la base con bloqueo exclusivo. Se llama con el grupo ya
      * bloqueado, así un cierre que terminó mientras tanto se nota. Orden de bloqueos: grupo y luego temporada, el
-     * mismo que usa el cierre, para no interbloquearse.
+     * mismo que usa el cierre, para no interbloquearse. No es compartido: LiguillaService pide después el exclusivo
+     * de la misma fila, y dos grupos de la temporada con el compartido se esperarían entre sí.
      */
     public function temporadaCerradaAhora(): bool
     {
-        return Temporada::query()->whereKey($this->temporada_id)->sharedLock()->value('estado') === 'cerrada';
+        return Temporada::query()->whereKey($this->temporada_id)->lockForUpdate()->value('estado') === 'cerrada';
     }
 
     /** @return BelongsTo<Categoria, $this> */
