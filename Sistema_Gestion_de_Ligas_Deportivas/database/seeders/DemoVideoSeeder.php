@@ -14,6 +14,7 @@ use App\Models\CedulaArbitral;
 use App\Models\Club;
 use App\Models\ComunicadoAsamblea;
 use App\Models\DirectivoClub;
+use App\Models\DocumentoPersona;
 use App\Models\Equipo;
 use App\Models\EventoPartido;
 use App\Models\ExpedienteDisciplinario;
@@ -33,6 +34,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 
 /**
  * Liga grande para grabar el video del proyecto (sin historia; decisión de Daniel, 07/12): unos 130 equipos de 16
@@ -42,6 +44,8 @@ use Illuminate\Support\Facades\DB;
  * - Las demás categorías a media temporada, con la jornada de esta semana publicada, árbitro y cancha asignados.
  * - Cédulas cerradas y validadas (goles y tarjetas), tablas, expedientes y sanciones publicadas, cargos y pagos de
  *   los clubes, asambleas con acuerdos y comunicados en el portal.
+ * - Cada jugador con foto, CURP y comprobante (una misma imagen en blanco): sin ellos la regla de elegibilidad (HU-019)
+ *   no deja que el árbitro lo alinee en la cédula.
  *
  * Uso en una base de demostración, después de DatabaseSeeder:
  *   php artisan migrate:fresh --seed && php artisan db:seed --class=DemoVideoSeeder
@@ -88,6 +92,13 @@ class DemoVideoSeeder extends Seeder
 
     private const JUGADORES_POR_EQUIPO = 16;
 
+    private const DOCUMENTOS = ['Foto', 'CURP', 'Comprobante'];
+
+    // Imagen en blanco de 1 px que comparten todos los documentos de la demostración
+    private const RUTA_DOCUMENTO = 'demostracion/documento.png';
+
+    private const PNG_DOCUMENTO = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8/5+hHgAHggJ/PchI7wAAAABJRU5ErkJggg==';
+
     private int $consecutivo = 0;
 
     /** @var array<string, int> partidos por fecha, para repartir canchas, horas y árbitros sin choques */
@@ -127,6 +138,7 @@ class DemoVideoSeeder extends Seeder
         $lunes = $hoy->startOfWeek(CarbonImmutable::MONDAY);
         $this->admin = $this->usuario('admin@ligafutbol.com') ?? User::query()->orderBy('id')->first();
         $this->arbitroUsuario = $this->usuario('arbitro@ligafutbol.com');
+        Storage::disk('private')->put(self::RUTA_DOCUMENTO, (string) base64_decode(self::PNG_DOCUMENTO, true));
 
         $temporada = Temporada::query()->where('estado', 'activa')->orderBy('id')->first()
             ?? Temporada::factory()->activa()->create(['nombre' => 'Temporada 2026-2027', 'fecha_inicio' => '2026-10-12', 'fecha_fin' => '2027-06-30']);
@@ -293,6 +305,8 @@ class DemoVideoSeeder extends Seeder
     {
         $equipo = Equipo::create(['club_id' => $club->id, 'temporada_id' => $temporada->id, 'grupo_id' => $grupo->id, 'nombre' => $nombre]);
         $nombres = $femenil ? self::NOMBRES_FEMENIL : self::NOMBRES;
+        $documentos = [];
+        $ahora = now();
 
         for ($dorsal = 1; $dorsal <= self::JUGADORES_POR_EQUIPO; $dorsal++) {
             $this->consecutivo++;
@@ -302,7 +316,11 @@ class DemoVideoSeeder extends Seeder
                 'fecha_nacimiento' => sprintf('%d-%02d-%02d', mt_rand($anios[0], $anios[1]), mt_rand(1, 12), mt_rand(1, 28)),
             ]);
             Jugador::create(['persona_id' => $persona->id, 'equipo_id' => $equipo->id, 'dorsal' => $dorsal, 'estado_elegibilidad' => 'Activo']);
+            foreach (self::DOCUMENTOS as $tipo) {
+                $documentos[] = ['persona_id' => $persona->id, 'tipo' => $tipo, 'ruta_storage' => self::RUTA_DOCUMENTO, 'disco' => 'private', 'mime_type' => 'image/png', 'tamano_bytes' => strlen((string) base64_decode(self::PNG_DOCUMENTO, true)), 'created_at' => $ahora, 'updated_at' => $ahora];
+            }
         }
+        DocumentoPersona::insert($documentos);
 
         return $equipo;
     }
