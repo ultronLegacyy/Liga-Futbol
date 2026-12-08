@@ -62,6 +62,11 @@ class CorreccionResultadoService
                 // bloquea el mismo grupo, así que la corrección y la generación de llaves ya no pueden cruzarse
                 $grupo = Grupo::query()->whereKey($grupo->getKey())->lockForUpdate()->firstOrFail();
 
+                // HU-059: el cierre de la temporada pudo terminar entre la revisión de arriba y el bloqueo del grupo
+                if ($grupo->temporadaCerradaAhora()) {
+                    throw ValidationException::withMessages(['goles_local' => 'La temporada de este partido está cerrada: sus resultados solo se consultan.']);
+                }
+
                 // Revisión, obligatorio 2 (pregunta abierta para la PO): con las llaves de liguilla ya generadas, corregir la
                 // fase regular cambiaría la clasificación sin tocar las llaves; se bloquea en lugar de dejarlas inconsistentes
                 if ($this->tieneLlavesDeLiguilla($grupo)) {

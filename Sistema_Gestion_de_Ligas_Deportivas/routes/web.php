@@ -10,6 +10,7 @@ use App\Http\Controllers\CedulaController;
 use App\Http\Controllers\AudienciaDisciplinariaController;
 use App\Http\Controllers\BoletinCastigadosController;
 use App\Http\Controllers\CedulaFisicaController;
+use App\Http\Controllers\CierreTemporadaController;
 use App\Http\Controllers\DifusionController;
 use App\Http\Controllers\DocumentoOficialController;
 use App\Http\Controllers\CierreCedulaController;
@@ -129,6 +130,19 @@ Route::middleware(['auth'])->group(function () {
 
         Route::get('/temporadas/{temporada}/convocatoria', [TemporadaController::class, 'convocatoria'])
             ->name('temporadas.convocatoria');
+
+        // Informe final y cierre de la temporada (HU-059, RF-11.5)
+        Route::get('/temporadas/{temporada}/cierre', [CierreTemporadaController::class, 'show'])
+            ->whereNumber('temporada')
+            ->name('temporadas.cierre');
+        // Es irreversible: se pide confirmar la contraseña, como en los códigos del segundo factor
+        Route::post('/temporadas/{temporada}/cierre', [CierreTemporadaController::class, 'store'])
+            ->whereNumber('temporada')
+            ->middleware('password.confirm')
+            ->name('temporadas.cierre.store');
+        Route::get('/temporadas/{temporada}/informe-final', [CierreTemporadaController::class, 'pdf'])
+            ->whereNumber('temporada')
+            ->name('temporadas.informe-final');
 
         // Campeón de goleo de cada categoría de la temporada (HU-060 CA3, RF-11.6)
         Route::get('/temporadas/{temporada}/goleo', [GoleoTemporadaController::class, 'show'])

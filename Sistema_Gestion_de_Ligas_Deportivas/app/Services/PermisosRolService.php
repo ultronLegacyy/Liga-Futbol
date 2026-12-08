@@ -25,7 +25,6 @@ class PermisosRolService
     public const PERMISOS_SIN_EFECTO = [
         'gobernanza.panel',
         'ligas.ver', 'ligas.crear', 'ligas.editar', 'ligas.eliminar',
-        'temporadas.cerrar',
         'convocatorias.ver', 'convocatorias.crear', 'convocatorias.editar', 'convocatorias.eliminar',
         'categorias.eliminar',
         'clubes.eliminar',

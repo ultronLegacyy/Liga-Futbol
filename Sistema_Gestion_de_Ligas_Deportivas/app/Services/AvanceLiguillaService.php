@@ -122,6 +122,11 @@ class AvanceLiguillaService
                 'Creación de una ronda de '.FaseTorneo::EN_TEXTO[$tipo].' del grupo '.$grupo->id,
                 function () use ($grupo, $fechaInicio, $fechaFin, $usuario, $tipo): int {
                     $bloqueado = Grupo::query()->whereKey($grupo->getKey())->lockForUpdate()->firstOrFail();
+
+                    // HU-059: si la temporada se cerró mientras tanto, ya no se crean rondas
+                    if ($bloqueado->temporadaCerradaAhora()) {
+                        throw ValidationException::withMessages(['ronda' => 'La temporada de este grupo ya está cerrada: sus resultados solo se consultan.']);
+                    }
                     $llaves = LlaveLiguilla::query()
                         ->where('grupo_id', $bloqueado->id)
                         ->whereHas('fase', fn ($fase) => $fase->where('tipo', $tipo))

@@ -9,6 +9,7 @@ use App\Models\Jugador;
 use App\Models\Pago;
 use App\Models\Partido;
 use App\Models\Temporada;
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
@@ -151,9 +152,9 @@ class DocumentoOficialService
         ];
     }
 
-    // Folio legible: tipo, identificador y fecha de emisión
-    public static function folio(string $tipo, int $id): string
+    // Folio legible: tipo, identificador y fecha de emisión (hoy, o la guardada si el documento ya se emitió)
+    public static function folio(string $tipo, int $id, ?CarbonInterface $emitido = null): string
     {
-        return strtoupper($tipo).'-'.str_pad((string) $id, 5, '0', STR_PAD_LEFT).'-'.now('America/Mexico_City')->format('Ymd');
+        return strtoupper($tipo).'-'.str_pad((string) $id, 5, '0', STR_PAD_LEFT).'-'.($emitido ?? now())->copy()->setTimezone('America/Mexico_City')->format('Ymd');
     }
 }

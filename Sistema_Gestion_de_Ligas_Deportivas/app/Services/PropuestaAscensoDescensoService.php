@@ -105,6 +105,11 @@ class PropuestaAscensoDescensoService
             'Propuesta de ascenso y descenso del grupo '.$grupo->id,
             function () use ($grupo, $usuario): int {
                 $bloqueado = Grupo::query()->whereKey($grupo->getKey())->lockForUpdate()->firstOrFail();
+
+                // HU-059: si la temporada se cerró mientras tanto, la propuesta ya no cambia
+                if ($bloqueado->temporadaCerradaAhora()) {
+                    throw ValidationException::withMessages(['propuesta' => 'La temporada de este grupo ya está cerrada: sus resultados solo se consultan.']);
+                }
                 $revision = $this->revisar($bloqueado);
                 $regla = $revision['regla'];
 
@@ -156,6 +161,11 @@ class PropuestaAscensoDescensoService
             'Validación manual de ascenso y descenso del grupo '.$grupo->id.': '.$motivo,
             function () use ($grupo, $version, $elegidos, $motivo, $usuario): int {
                 $bloqueado = Grupo::query()->whereKey($grupo->getKey())->lockForUpdate()->firstOrFail();
+
+                // HU-059: si la temporada se cerró mientras tanto, la propuesta ya no cambia
+                if ($bloqueado->temporadaCerradaAhora()) {
+                    throw ValidationException::withMessages(['propuesta' => 'La temporada de este grupo ya está cerrada: sus resultados solo se consultan.']);
+                }
                 $ultima = (int) PropuestaAscensoDescenso::query()->where('grupo_id', $bloqueado->id)->max('version');
 
                 if ($version !== $ultima) {

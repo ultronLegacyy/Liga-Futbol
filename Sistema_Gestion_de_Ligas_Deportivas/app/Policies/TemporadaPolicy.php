@@ -11,8 +11,8 @@ class TemporadaPolicy
     // Evaluacion previa para otorgar acceso irrestricto al Administrador General salvo en operaciones de cierre
     public function before(User $usuario, string $habilidad): ?bool
     {
-        // Se delega a update, delete y programarMasivo para verificar la inmutabilidad de temporadas cerradas
-        if (in_array($habilidad, ['update', 'delete', 'programarMasivo'], true)) {
+        // Se delega a update, delete, programarMasivo y cerrar para verificar la inmutabilidad de temporadas cerradas
+        if (in_array($habilidad, ['update', 'delete', 'programarMasivo', 'cerrar'], true)) {
             return null;
         }
 
@@ -65,6 +65,19 @@ class TemporadaPolicy
         return $usuario->can('temporadas.editar')
             ? Response::allow()
             : Response::deny('No cuenta con privilegios para modificar temporadas.');
+    }
+
+    // HU-059: emitir el informe final y cerrar la temporada con el permiso temporadas.cerrar del catálogo (SCRUM-14:
+    // Presidente y Administrador General; se puede cambiar desde HU-083). Una temporada cerrada ya no se vuelve a cerrar
+    public function cerrar(User $usuario, Temporada $temporada): Response
+    {
+        if ($temporada->estado === 'cerrada') {
+            return Response::deny('La temporada ya está cerrada: su informe final solo se consulta.');
+        }
+
+        return $usuario->can('temporadas.cerrar')
+            ? Response::allow()
+            : Response::deny('No tienes permiso para emitir el informe final y cerrar la temporada.');
     }
 
     // Autorizacion para eliminar una temporada verificando que no se encuentre cerrada
