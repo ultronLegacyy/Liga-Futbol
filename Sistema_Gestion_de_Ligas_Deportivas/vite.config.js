@@ -17,6 +17,8 @@ export default defineConfig({
         tailwindcss(),
     ],
     server: {
+        // Al correr `composer dev` abre el navegador en la programación (servidor de `php artisan serve`, no el de Vite)
+        open: 'http://localhost:8000/programacion',
         watch: {
             ignored: ['**/storage/framework/views/**'],
         },
