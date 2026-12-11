@@ -342,19 +342,28 @@ class ReglasTemporadaTest extends TestCase
             ->assertOk()
             ->getContent();
 
-        $this->assertSame(
-            1,
-            preg_match(
-                '/<textarea id="reglas_json"[^>]*>(.*?)<\/textarea>/s',
-                (string) $pagina,
-                $coincidencia
-            )
-        );
+        // El formulario ya no es JSON: se mandan sus campos tal como los llena la página
+        $dom = new \DOMDocument();
+        @$dom->loadHTML('<?xml encoding="utf-8"?>'.$pagina);
+        $pares = [];
+        foreach ((new \DOMXPath($dom))->query('//input[starts-with(@name, "reglas[")] | //select[starts-with(@name, "reglas[")]') as $nodo) {
+            if (! $nodo instanceof \DOMElement) {
+                continue;
+            }
+            $valor = $nodo->getAttribute('value');
+            if ($nodo->nodeName === 'select') {
+                $elegida = (new \DOMXPath($dom))->query('.//option[@selected]', $nodo)->item(0);
+                $valor = $elegida instanceof \DOMElement ? $elegida->getAttribute('value') : '';
+            }
+            $pares[] = urlencode($nodo->getAttribute('name')).'='.urlencode($valor);
+        }
+        parse_str(implode('&', $pares), $datos);
+        $this->assertNotEmpty($datos['reglas'] ?? []);
 
         $this->actingAs($admin)->post(
             route('temporadas.reglas.store', $temporada),
             [
-                'reglas_json' => html_entity_decode($coincidencia[1], ENT_QUOTES),
+                'reglas' => $datos['reglas'],
                 'motivo' => 'Configuración inicial con el ejemplo.',
             ]
         )->assertSessionHasNoErrors();

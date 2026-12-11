@@ -53,8 +53,41 @@ class PantallasAdministradorTest extends TestCase
         $respuesta->assertSee('Victoria 3 · Empate 1 · Derrota 0')
             ->assertSee('Diferencia de goles → Goles a favor')
             ->assertSee('Ascienden 2 · Descienden 2');
-        // El formulario se puede guardar tal cual: completa cuotas y fechas límite
-        $this->assertStringContainsString('&quot;cuotas&quot;', $respuesta->getContent());
-        $this->assertStringContainsString('&quot;fechas_limite&quot;', $respuesta->getContent());
+        // El formulario ya no pide JSON: trae campos, y completa las cuotas y fechas límite que faltaban
+        $respuesta->assertDontSee('id="reglas_json"', false)
+            ->assertSee('name="reglas[clasificacion][puntos_victoria]"', false)
+            ->assertSee('name="reglas[cuotas][0][nombre]" value="Inscripción"', false)
+            ->assertSee('name="reglas[fechas_limite][0][nombre]"', false);
+
+        // Lo que se manda con los campos se guarda con el mismo formato de siempre
+        $this->post(route('temporadas.reglas.store', $temporada), [
+            'motivo' => 'Cambio desde los campos del formulario',
+            'reglas' => [
+                'clasificacion' => ['puntos_victoria' => '3', 'puntos_empate' => '1', 'puntos_derrota' => '0'],
+                'ascenso_descenso' => ['equipos_ascienden' => '2', 'equipos_descienden' => '1'],
+                'desempates' => ['goles_favor', ''],
+                'cuotas' => [['nombre' => 'Inscripción', 'valor' => '3500'], ['nombre' => '', 'valor' => '']],
+                'fechas_limite' => [['nombre' => 'Registro de jugadores', 'valor' => '2026-11-02']],
+            ],
+        ])->assertSessionHasNoErrors();
+        $this->assertSame([
+            'cuotas' => ['inscripcion' => 3500],
+            'fechas_limite' => ['registro_de_jugadores' => '2026-11-02'],
+            'clasificacion' => ['puntos_victoria' => 3, 'puntos_empate' => 1, 'puntos_derrota' => 0],
+            'desempates' => ['goles_favor'],
+            'ascenso_descenso' => ['equipos_ascienden' => 2, 'equipos_descienden' => 1],
+        ], ReglaTemporada::query()->where('temporada_id', $temporada->id)->where('version', 2)->sole()->reglas);
+
+        // Sin ningún criterio de desempate se rechaza con el mensaje de siempre
+        $this->post(route('temporadas.reglas.store', $temporada), [
+            'motivo' => 'Sin desempates',
+            'reglas' => [
+                'clasificacion' => ['puntos_victoria' => '3', 'puntos_empate' => '1', 'puntos_derrota' => '0'],
+                'ascenso_descenso' => ['equipos_ascienden' => '2', 'equipos_descienden' => '1'],
+                'desempates' => ['', ''],
+                'cuotas' => [['nombre' => 'Inscripción', 'valor' => '3500']],
+                'fechas_limite' => [['nombre' => 'Inscripción', 'valor' => '2026-10-26']],
+            ],
+        ])->assertSessionHasErrors('reglas_json');
     }
 }
