@@ -54,6 +54,16 @@
                 @php($jugadores = $plantilla?->where('equipo_id', $equipoId) ?? collect())
                 <section aria-label="Plantilla de {{ $equipoNombre }}">
                     <h4 class="font-semibold text-gray-200 mb-2">{{ $equipoNombre }}</h4>
+                    @if ($jugadores->isNotEmpty())
+                        {{-- Formación probable: los primeros 11 de la plantilla en la cancha, el resto en la banca --}}
+                        @php
+                            $formacion = $jugadores->values()->map(fn ($jugador, $i) => (object) [
+                                'jugador' => $jugador, 'jugador_id' => $jugador->id, 'numero_camiseta' => $jugador->dorsal ?? $i + 1,
+                                'asistio' => $i < 11, 'es_capitan' => false,
+                            ]);
+                        @endphp
+                        <x-panel.cancha-alineacion class="mb-4" :equipo="$equipoNombre" :filas="$formacion" :color="$loop->first ? '#c81e3a' : '#1f5eff'" />
+                    @endif
                     @if ($jugadores->isEmpty())
                         <p class="text-sm text-gray-400">El equipo no tiene jugadores en su plantilla.</p>
                     @else

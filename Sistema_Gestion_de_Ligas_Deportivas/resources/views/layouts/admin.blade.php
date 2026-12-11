@@ -182,6 +182,26 @@
         })();
     </script>
 
+    <script>
+        // Rediseño del panel: colorea las cápsulas de estado según lo que dicen (verde bien, rojo mal, ámbar pendiente)
+        (function () {
+            const grupos = {
+                'estado-verde': ['activo', 'activa', 'disponible', 'vigente', 'validado', 'validada', 'pagado', 'pagada', 'aprobado', 'aprobada', 'publicada', 'publicado', 'finalizado', 'cumplida', 'cerrada', 'al corriente', 'celebrada', 'resuelto', 'habilitado'],
+                'estado-rojo': ['inactivo', 'inactiva', 'desactivado', 'desactivada', 'suspendido', 'suspendida', 'cancelado', 'cancelada', 'bloqueada', 'bloqueado', 'rechazado', 'rechazada', 'vencido', 'vencida', 'baja', 'no elegible', 'expulsado'],
+                'estado-ambar': ['pendiente', 'en revisión', 'abierta', 'borrador', 'por revisar', 'en audiencia', 'reprogramado', 'no verificado', 'en juego'],
+                'estado-azul': ['programado', 'confirmado', 'en curso', 'convocada', 'nuevo'],
+            };
+            document.querySelectorAll('main span, main td > span, main dd > span').forEach((el) => {
+                if (el.children.length > 1 || !/rounded/.test(el.className)) return;
+                const texto = el.textContent.trim().toLowerCase();
+                if (!texto || texto.length > 24) return;
+                for (const [clase, palabras] of Object.entries(grupos)) {
+                    if (palabras.includes(texto)) { el.classList.add(clase); return; }
+                }
+            });
+        })();
+    </script>
+
     @stack('scripts')
 </body>
 </html>

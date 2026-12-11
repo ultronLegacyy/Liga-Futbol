@@ -173,3 +173,10 @@ body.panel-cristal::before {
 
 /* Títulos de sección con acento ámbar */
 .panel-cristal main .border-electrico { border-color: #ffb020; }
+
+/* Cápsulas de estado con color según su significado (las marca el script de layouts.admin) */
+.panel-cristal main .estado-verde { background: rgba(16, 185, 129, .18) !important; border-color: rgba(52, 211, 153, .45) !important; color: #6ee7b7 !important; border-radius: 999px; }
+.panel-cristal main .estado-rojo { background: rgba(239, 68, 68, .18) !important; border-color: rgba(248, 113, 113, .45) !important; color: #fca5a5 !important; border-radius: 999px; }
+.panel-cristal main .estado-ambar { background: rgba(245, 158, 11, .18) !important; border-color: rgba(251, 191, 36, .45) !important; color: #fcd34d !important; border-radius: 999px; }
+.panel-cristal main .estado-azul { background: rgba(124, 198, 255, .16) !important; border-color: rgba(124, 198, 255, .45) !important; color: #bfe3ff !important; border-radius: 999px; }
+.panel-cristal main [class*="estado-"]::before { content: ""; display: inline-block; width: .45rem; height: .45rem; margin-right: .4rem; border-radius: 50%; background: currentColor; vertical-align: .08em; }

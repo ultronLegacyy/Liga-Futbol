@@ -9,7 +9,7 @@
     $enCancha = $filas->filter(fn ($fila) => $fila->asistio)->values();
     $banca = $filas->reject(fn ($fila) => $fila->asistio)->values();
     $portero = $enCancha->firstWhere('numero_camiseta', 1) ?? $enCancha->last();
-    $campo = $enCancha->reject(fn ($fila) => $portero && $fila->is($portero))->values();
+    $campo = $enCancha->reject(fn ($fila) => $portero && $fila->jugador_id === $portero->jugador_id)->values();
     // Filas de 3 o 4 desde la defensa hasta el ataque
     $porFila = $campo->count() > 9 ? 4 : 3;
     $lineas = $campo->chunk($porFila)->values();
@@ -33,7 +33,7 @@
         <span style="position: absolute; left: 28%; right: 28%; bottom: 3%; height: 11%; border: 2px solid rgba(255, 255, 255, .75); border-bottom: 0"></span>
         @foreach ($posiciones as [$fila, $x, $y])
             <span data-jugador="{{ $fila->jugador_id }}" style="position: absolute; left: {{ $x }}%; top: {{ $y }}%; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 3px">
-                <span style="position: relative; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 13px; background: {{ $portero && $fila->is($portero) ? '#ffb020' : $color }}; color: #fff; font: 800 17px/1 'Barlow Condensed', 'Arial Narrow', sans-serif; box-shadow: 0 0 0 2px rgba(255, 255, 255, .9)">
+                <span style="position: relative; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 13px; background: {{ $portero && $fila->jugador_id === $portero->jugador_id ? '#ffb020' : $color }}; color: #fff; font: 800 17px/1 'Barlow Condensed', 'Arial Narrow', sans-serif; box-shadow: 0 0 0 2px rgba(255, 255, 255, .9)">
                     <span data-dorsal>{{ $fila->numero_camiseta ?? '·' }}</span>
                     @if ($fila->es_capitan)
                         <span title="Capitán" style="position: absolute; top: -6px; right: -7px; display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: #ffb020; color: #0d1220; font: 800 10px/1 system-ui, sans-serif">C<span class="sr-only"> capitán</span></span>
