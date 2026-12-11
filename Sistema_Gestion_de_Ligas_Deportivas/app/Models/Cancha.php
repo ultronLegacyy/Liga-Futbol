@@ -113,4 +113,10 @@ class Cancha extends Model
                     ->where('fecha_fin', '>', $inicioCarbon);
             });
     }
+
+    // Foto real de la cancha en el disco público, o null si todavía no tiene (se muestra la ilustración)
+    public function fotoUrl(): ?string
+    {
+        return $this->foto_ruta ? \Illuminate\Support\Facades\Storage::disk('public')->url($this->foto_ruta) : null;
+    }
 }

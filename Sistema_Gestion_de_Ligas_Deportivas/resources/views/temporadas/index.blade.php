@@ -4,116 +4,117 @@
 @section('header', 'Temporadas Deportivas')
 
 @section('content')
-<div class="rounded-xl border border-gray-700 bg-gray-800 p-4 sm:p-6">
-    <div class="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+@php
+    $filtrosTipo = [
+        '' => 'Todos',
+        'liga' => 'Torneo de Liga',
+        'copa' => 'Torneo de Copa',
+        'especial' => 'Torneos Especiales',
+    ];
+    $hoy = now()->startOfDay();
+    $fecha = function ($valor) {
+        try {
+            return $valor ? \Illuminate\Support\Carbon::parse((string) $valor)->startOfDay() : null;
+        } catch (\Throwable) {
+            return null;
+        }
+    };
+    $coleccion = collect($temporadas ?? []);
+    $conteoTipo = fn (string $tipo) => $coleccion->filter(fn ($t) => ($t->tipo ?? 'liga') === $tipo)->count();
+@endphp
+
+<div class="mx-auto max-w-6xl space-y-6">
+    {{-- Encabezado de la sección: título, resumen en una línea y la acción principal --}}
+    <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-            <h2 class="text-xl font-bold text-white">Listado de temporadas y torneos</h2>
-            <p class="mt-1 text-sm text-gray-400">
+            <p class="panel-eyebrow">Calendario de la liga</p>
+            <h2 class="panel-titulo mt-1">Listado de temporadas y torneos</h2>
+            <p class="panel-subtitulo mt-1 max-w-2xl">
                 Consulta y administra el Torneo de Liga, el Torneo de Copa y otros torneos especiales con su propio calendario y tabla.
             </p>
         </div>
 
-        <a href="{{ route('temporadas.create', array_filter(['tipo' => in_array($tipoFiltro ?? '', ['liga', 'copa', 'especial'], true) ? $tipoFiltro : null])) }}"
-           class="inline-flex min-h-11 shrink-0 items-center justify-center rounded-lg bg-green-600 px-4 py-3 text-sm font-semibold text-white transition hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-green-400 focus:ring-offset-2 focus:ring-offset-gray-800">
-            <span aria-hidden="true" class="mr-2">+</span>
-            Nueva temporada
-        </a>
+        @can('create', App\Models\Temporada::class)
+            <a href="{{ route('temporadas.create', array_filter(['tipo' => in_array($tipoFiltro ?? '', ['liga', 'copa', 'especial'], true) ? $tipoFiltro : null])) }}"
+               class="boton-primario shrink-0">
+                <svg aria-hidden="true" viewBox="0 0 20 20" class="h-4 w-4" fill="currentColor"><path d="M10 4a1 1 0 0 1 1 1v4h4a1 1 0 1 1 0 2h-4v4a1 1 0 1 1-2 0v-4H5a1 1 0 1 1 0-2h4V5a1 1 0 0 1 1-1Z"/></svg>
+                Nueva temporada
+            </a>
+        @endcan
     </div>
 
-    @php
-        $filtrosTipo = [
-            '' => 'Todos',
-            'liga' => 'Torneo de Liga',
-            'copa' => 'Torneo de Copa',
-            'especial' => 'Torneos Especiales',
-        ];
-    @endphp
-    <nav aria-label="Filtrar por tipo de torneo" class="mb-5 flex flex-wrap gap-2">
+    {{-- Resumen en una tarjeta tenue con divisiones --}}
+    <dl class="resumen-tinte">
+        <div><dt>Registrados</dt><dd>{{ $coleccion->count() }}</dd><span>torneos</span></div>
+        <div><dt>Liga</dt><dd>{{ $conteoTipo('liga') }}</dd><span>temporadas</span></div>
+        <div><dt>Copa</dt><dd>{{ $conteoTipo('copa') }}</dd><span>torneos</span></div>
+        <div><dt>Especiales</dt><dd>{{ $conteoTipo('especial') }}</dd><span>torneos</span></div>
+    </dl>
+
+    <nav aria-label="Filtrar por tipo de torneo" class="filtro-segmentos">
         @foreach ($filtrosTipo as $valor => $etiqueta)
             @php $activo = ($tipoFiltro ?? '') === $valor; @endphp
             <a href="{{ $valor === '' ? route('temporadas.index') : route('temporadas.index', ['tipo' => $valor]) }}"
                @if ($activo) aria-current="page" @endif
-               class="inline-flex min-h-10 items-center rounded-lg border px-3 py-1.5 text-xs font-semibold transition focus:outline-none focus:ring-2 focus:ring-green-400 {{ $activo ? 'border-green-500 bg-green-600/20 text-green-300' : 'border-gray-600 bg-gray-900/60 text-gray-300 hover:bg-gray-700' }}">
+               class="{{ $activo ? 'activo' : '' }}">
                 {{ $etiqueta }}
             </a>
         @endforeach
     </nav>
 
-    <div class="overflow-x-auto rounded-lg border border-gray-700">
-        <table class="w-full text-left text-sm text-gray-300">
-            <caption class="sr-only">Temporadas y torneos registrados, tipo, fechas, estado y acciones disponibles.</caption>
-            <thead class="bg-gray-700/70 text-xs uppercase text-gray-200">
-                <tr>
-                    <th scope="col" class="whitespace-nowrap px-4 py-3">ID</th>
-                    <th scope="col" class="min-w-[10rem] px-4 py-3">Nombre</th>
-                    <th scope="col" class="whitespace-nowrap px-4 py-3">Tipo</th>
-                    <th scope="col" class="whitespace-nowrap px-4 py-3">Fecha de inicio</th>
-                    <th scope="col" class="whitespace-nowrap px-4 py-3">Fecha de fin</th>
-                    <th scope="col" class="px-4 py-3">Estado</th>
-                    <th scope="col" class="whitespace-nowrap px-4 py-3 text-right">Acciones</th>
-                </tr>
-            </thead>
+    <div class="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
+        @forelse($coleccion as $temporada)
+            @php
+                $tipo = $temporada->tipo ?? 'liga';
+                $inicio = $fecha($temporada->fecha_inicio);
+                $fin = $fecha($temporada->fecha_fin);
+                $avance = 0;
+                $situacion = 'Sin fechas';
+                if ($inicio && $fin && $fin->greaterThan($inicio)) {
+                    $total = max(1, $inicio->diffInDays($fin));
+                    $avance = (int) round(min(100, max(0, $inicio->diffInDays($hoy, false) / $total * 100)));
+                    $situacion = $hoy->lessThan($inicio)
+                        ? 'Empieza en '.(int) $hoy->diffInDays($inicio).' días'
+                        : ($hoy->greaterThan($fin) ? 'Terminó' : 'Faltan '.(int) $hoy->diffInDays($fin).' días');
+                }
+            @endphp
+            <article class="tarjeta-torneo tipo-{{ $tipo }}">
+                <header class="flex items-start justify-between gap-3">
+                    <div class="min-w-0">
+                        <span class="etiqueta-tipo">{{ $temporada->etiquetaTipo() }}</span>
+                        <h3 class="mt-1.5 truncate text-base font-semibold text-white" title="{{ $temporada->nombre }}">{{ $temporada->nombre }}</h3>
+                    </div>
+                    <span class="rounded-full px-2.5 py-1 text-xs font-medium">{{ $temporada->estado ?? 'Activa' }}</span>
+                </header>
 
-            <tbody class="divide-y divide-gray-700">
-                @forelse($temporadas ?? [] as $temporada)
-                    <tr class="transition hover:bg-gray-700/40">
-                        <td class="whitespace-nowrap px-4 py-3 font-mono text-xs">
-                            {{ $temporada->id }}
-                        </td>
-                        <td class="px-4 py-3 font-semibold text-white">
-                            {{ $temporada->nombre }}
-                        </td>
-                        <td class="whitespace-nowrap px-4 py-3">
-                            @php
-                                $claseTipo = match ($temporada->tipo ?? 'liga') {
-                                    'copa' => 'border-amber-500/30 bg-amber-500/15 text-amber-300',
-                                    'especial' => 'border-sky-500/30 bg-sky-500/15 text-sky-300',
-                                    default => 'border-gray-600 bg-gray-700/50 text-gray-200',
-                                };
-                            @endphp
-                            <span class="inline-flex rounded border px-2 py-1 text-xs font-medium {{ $claseTipo }}">
-                                {{ $temporada->etiquetaTipo() }}
-                            </span>
-                        </td>
-                        <td class="whitespace-nowrap px-4 py-3">
-                            {{ $temporada->fecha_inicio }}
-                        </td>
-                        <td class="whitespace-nowrap px-4 py-3">
-                            {{ $temporada->fecha_fin }}
-                        </td>
-                        <td class="whitespace-nowrap px-4 py-3">
-                            <span class="inline-flex rounded border border-green-500/30 bg-green-500/20 px-2 py-1 text-xs text-green-300">
-                                {{ $temporada->estado ?? 'Activa' }}
-                            </span>
-                        </td>
-                        <td class="px-4 py-3">
-                            <div class="flex flex-wrap justify-end gap-x-4 gap-y-2">
-                                <a href="{{ route('temporadas.show', $temporada) }}"
-                                   class="rounded text-blue-300 underline-offset-4 hover:underline focus:outline-none focus:ring-2 focus:ring-blue-400 focus:ring-offset-2 focus:ring-offset-gray-800"
-                                   aria-label="Ver temporada {{ $temporada->nombre }}">
-                                    Ver
-                                </a>
-                                <a href="{{ route('temporadas.edit', $temporada) }}"
-                                   class="rounded text-yellow-300 underline-offset-4 hover:underline focus:outline-none focus:ring-2 focus:ring-yellow-400 focus:ring-offset-2 focus:ring-offset-gray-800"
-                                   aria-label="Editar temporada {{ $temporada->nombre }}">
-                                    Editar
-                                </a>
-                            </div>
-                        </td>
-                    </tr>
-                @empty
-                    <tr>
-                        <td colspan="7" class="px-4 py-8 text-center text-gray-400">
-                            {{ ($tipoFiltro ?? '') !== '' ? 'No hay torneos registrados para el filtro seleccionado.' : 'No hay temporadas registradas actualmente.' }}
-                        </td>
-                    </tr>
-                @endforelse
-            </tbody>
-        </table>
+                <p class="mt-3 text-sm text-gray-400">
+                    <span class="sr-only">Fecha de inicio:</span>{{ $inicio?->format('d/m/Y') ?? $temporada->fecha_inicio }}
+                    <span aria-hidden="true">→</span>
+                    <span class="sr-only">Fecha de fin:</span>{{ $fin?->format('d/m/Y') ?? $temporada->fecha_fin }}
+                </p>
+
+                <div class="mt-4">
+                    <p class="text-xs text-gray-400">{{ $situacion }}</p>
+                    <div class="barra-avance mt-1.5" role="img" aria-label="Avance del calendario: {{ $avance }} por ciento">
+                        <span style="width: {{ $avance }}%"></span>
+                    </div>
+                </div>
+
+                <footer class="mt-5 flex flex-wrap gap-2">
+                    <a href="{{ route('temporadas.show', $temporada) }}" class="boton-secundario"
+                       aria-label="Ver temporada {{ $temporada->nombre }}">Ver</a>
+                    @can('update', $temporada)
+                        <a href="{{ route('temporadas.edit', $temporada) }}" class="boton-fantasma"
+                           aria-label="Editar temporada {{ $temporada->nombre }}">Editar</a>
+                    @endcan
+                </footer>
+            </article>
+        @empty
+            <div class="vacio-ilustrado md:col-span-2 2xl:col-span-3">
+                <svg aria-hidden="true" viewBox="0 0 64 64" class="h-14 w-14"><rect x="8" y="12" width="48" height="44" rx="8" fill="none" stroke="currentColor" stroke-width="3"/><path d="M8 24h48M20 6v12M44 6v12" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>
+                <p>{{ ($tipoFiltro ?? '') !== '' ? 'No hay torneos registrados para el filtro seleccionado.' : 'No hay temporadas registradas actualmente.' }}</p>
+            </div>
+        @endforelse
     </div>
-
-    <p class="mt-3 text-xs text-gray-500">
-        En pantallas pequeñas, desliza la tabla horizontalmente para consultar todas las columnas.
-    </p>
 </div>
 @endsection
