@@ -12,6 +12,14 @@
     ]);
     $boton = 'min-h-12 px-4 py-3 text-base font-semibold rounded-lg focus:outline-none focus:ring-2 focus:ring-green-400';
     $campo = 'min-h-12 px-3 py-2 text-base text-white bg-gray-900 border border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-400';
+    // Captura rápida (rediseño): los jugadores y los eventos para la cancha que se toca con un dedo
+    $corto = fn ($jugador) => $jugador?->persona ? trim(mb_substr((string) $jugador->persona->nombre, 0, 1).'. '.strtok((string) $jugador->persona->apellidos, ' ')) : 'Jugador';
+    $plantel = $cedula->alineaciones->whereNotNull('jugador_id')->map(fn ($fila) => [
+        'id' => $fila->jugador_id, 'equipo' => $fila->equipo_id, 'nombre' => $corto($fila->jugador), 'completo' => $nombre($fila->jugador),
+        'numero' => $fila->numero_camiseta, 'asistio' => (bool) $fila->asistio, 'capitan' => (bool) $fila->es_capitan,
+    ])->values();
+    $registrados = $cedula->eventos->map(fn ($evento) => ['jugador' => $evento->jugador_id, 'tipo' => $evento->tipo, 'autogol' => (bool) $evento->autogol])->values();
+    $inicioPartido = $partido->fecha_partido && $partido->hora_partido ? $partido->fecha_partido->format('Y-m-d').'T'.substr((string) $partido->hora_partido, 0, 5) : null;
 @endphp
 
 <div class="max-w-3xl space-y-6" id="captura-cedula"
@@ -63,6 +71,67 @@
     </div>
     <p id="error-envio" role="alert" class="text-sm text-red-400" hidden></p>
 
+    {{--
+        Captura rápida (rediseño de la interfaz): marcador automático, minuto del reloj del partido y la cancha de cada
+        equipo. Tocar a un jugador abre sus acciones; todo se guarda solo con la misma cola de envío de siempre.
+    --}}
+    <section id="captura-rapida" aria-label="Captura rápida" class="bg-gray-800 border border-gray-700 rounded-xl p-4 space-y-4">
+        <div class="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3 text-center">
+            <p class="text-sm font-semibold text-white">{{ $partido->local?->nombre }}</p>
+            <p class="display text-5xl text-white" aria-live="polite"><span id="rapido-goles-local">{{ $cedula->goles_local }}</span> – <span id="rapido-goles-visitante">{{ $cedula->goles_visitante }}</span></p>
+            <p class="text-sm font-semibold text-white">{{ $partido->visitante?->nombre }}</p>
+        </div>
+        <div class="flex flex-wrap items-center justify-center gap-2 text-sm">
+            <span class="text-gray-300">Minuto</span>
+            <button type="button" id="minuto-menos" class="{{ $boton }} w-12 text-white bg-gray-700" aria-label="Restar un minuto">−</button>
+            <span id="minuto-actual" class="display min-w-16 text-3xl text-white" aria-live="polite">—</span>
+            <button type="button" id="minuto-mas" class="{{ $boton }} w-12 text-white bg-gray-700" aria-label="Sumar un minuto">+</button>
+            <span id="minuto-origen" class="text-xs text-gray-400"></span>
+        </div>
+        <p class="text-sm text-gray-300">Toca a un jugador para registrar <strong>gol, tarjeta o autogol</strong>, o para quitarlo de la cancha si no vino. El marcador se suma solo.</p>
+        <div class="grid gap-4 md:grid-cols-2">
+            @foreach ($equipos as $equipoId => $equipoNombre)
+                <div>
+                    <div class="mb-2 flex items-center justify-between gap-2">
+                        <h3 class="font-semibold text-white">{{ $equipoNombre }}</h3>
+                        <button type="button" class="rounded-lg px-3 py-2 text-xs font-bold text-gray-950 bg-celeste" data-titulares="{{ $equipoId }}">Marcar 11 titulares</button>
+                    </div>
+                    <div class="relative aspect-[3/4] max-h-[460px] overflow-hidden rounded-2xl" style="background: repeating-linear-gradient(180deg, #34a853 0 12.5%, #2e9a4b 12.5% 25%)" data-cancha-rapida="{{ $equipoId }}" data-color="{{ $loop->first ? '#c81e3a' : '#1f5eff' }}">
+                        <span class="pointer-events-none absolute inset-[3%] rounded-md border-2 border-white/75"></span>
+                        <span class="pointer-events-none absolute inset-x-[3%] top-1/2 border-t-2 border-white/75"></span>
+                        <span class="pointer-events-none absolute left-1/2 top-1/2 aspect-square w-[22%] -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white/75"></span>
+                    </div>
+                    <p class="mt-2 text-xs text-gray-400">Banca (toca para meterlo):</p>
+                    <div class="mt-1 flex flex-wrap gap-2" data-banca-rapida="{{ $equipoId }}"></div>
+                </div>
+            @endforeach
+        </div>
+    </section>
+
+    {{-- Acciones del jugador tocado: botones grandes, abajo en el celular --}}
+    <div id="hoja-jugador" class="fixed inset-x-0 bottom-0 z-50 hidden p-3 md:static md:p-0" role="dialog" aria-label="Acciones del jugador">
+        <div class="mx-auto max-w-3xl rounded-2xl border border-gray-600 bg-gray-900 p-4 shadow-2xl">
+            <div class="mb-3 flex items-center justify-between gap-3">
+                <p class="font-semibold text-white"><span id="hoja-nombre"></span> <span id="hoja-minuto" class="text-sm text-gray-400"></span></p>
+                <button type="button" id="hoja-cerrar" class="{{ $boton }} text-white bg-gray-700" aria-label="Cerrar">✕</button>
+            </div>
+            <div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                <button type="button" data-accion="gol" class="{{ $boton }} text-white bg-blue-600">⚽ Gol</button>
+                <button type="button" data-accion="amarilla" class="{{ $boton }} text-gray-950 bg-yellow-400">Amarilla</button>
+                <button type="button" data-accion="roja" class="{{ $boton }} text-white bg-red-600">Roja</button>
+                <button type="button" data-accion="autogol" class="{{ $boton }} text-white bg-gray-600">Autogol</button>
+            </div>
+            <div class="mt-2 grid grid-cols-2 gap-2">
+                <button type="button" data-accion="capitan" class="{{ $boton }} text-gray-950 bg-amber-300">Hacer capitán</button>
+                <button type="button" data-accion="asistencia" id="hoja-asistencia" class="{{ $boton }} text-white bg-gray-700">No vino</button>
+            </div>
+        </div>
+    </div>
+
+    {{-- Lo de siempre, plegado: corregir el marcador, los números o un evento con minuto a mano --}}
+    <details class="bg-gray-800 border border-gray-700 rounded-xl p-4">
+        <summary class="cursor-pointer font-semibold text-white">Corregir a mano: marcador, números y lista de jugadores</summary>
+        <div class="mt-4 space-y-6">
     {{-- Marcador --}}
     <section aria-labelledby="titulo-marcador" class="bg-gray-800 border border-gray-700 rounded-xl p-4">
         <h3 id="titulo-marcador" class="text-lg font-semibold text-white mb-3">Marcador</h3>
@@ -88,12 +157,6 @@
                 @php($filas = $cedula->alineaciones->where('equipo_id', $equipoId)->whereNotNull('jugador_id'))
                 <fieldset>
                     <legend class="font-semibold text-gray-200 mb-2">{{ $equipoNombre }}</legend>
-                    @if ($filas->isNotEmpty())
-                        {{-- Vista de la alineación en la cancha; se vuelve a dibujar al marcar asistencia, número o capitán --}}
-                        <div data-cancha-equipo="{{ $equipoId }}" class="mb-4">
-                            <x-panel.cancha-alineacion :equipo="$equipoNombre" :filas="$filas" :color="$loop->first ? '#c81e3a' : '#1f5eff'" />
-                        </div>
-                    @endif
                     @if ($filas->isEmpty())
                         <p class="text-sm text-gray-400">El equipo no tiene jugadores en su plantilla.</p>
                     @else
@@ -199,6 +262,12 @@
         </ul>
     </section>
 
+        </div>
+    </details>
+
+    <details class="bg-gray-800 border border-gray-700 rounded-xl p-4">
+        <summary class="cursor-pointer font-semibold text-white">Incidencias y reporte arbitral (opcional)</summary>
+        <div class="mt-4 space-y-6">
     {{-- Incidencias en texto libre --}}
     <section aria-labelledby="titulo-incidencias" class="bg-gray-800 border border-gray-700 rounded-xl p-4">
         <h3 id="titulo-incidencias" class="text-lg font-semibold text-white mb-3">Incidencias</h3>
@@ -259,39 +328,16 @@
         </form>
     </section>
 
+        </div>
+    </details>
+
     {{-- HU-075: firmas de los capitanes y cierre, con el resumen para confirmar --}}
     @can('cerrar', [App\Models\CedulaArbitral::class, $partido])
         <a href="{{ route('cedulas.cierre', $partido) }}" class="{{ $boton }} flex items-center justify-center w-full text-black bg-amber-400 hover:bg-amber-300">
-            Firmas y cierre
+            Finalizar partido · Firmas y cierre
         </a>
     @endcan
 </div>
-@push('scripts')
-<script>
-    // Redibuja la cancha de cada equipo después de guardar un cambio de la alineación (la captura guarda sola)
-    (() => {
-        const raiz = document.getElementById('captura-cedula');
-        if (!raiz) return;
-        let espera;
-        raiz.addEventListener('change', (e) => {
-            if (!e.target.closest('[data-alineacion]')) return;
-            clearTimeout(espera);
-            espera = setTimeout(async () => {
-                try {
-                    const html = await (await fetch(location.href, { headers: { 'X-Requested-With': 'fetch' } })).text();
-                    const nueva = new DOMParser().parseFromString(html, 'text/html');
-                    document.querySelectorAll('[data-cancha-equipo]').forEach((caja) => {
-                        const reemplazo = nueva.querySelector('[data-cancha-equipo="' + caja.dataset.canchaEquipo + '"]');
-                        if (reemplazo) caja.innerHTML = reemplazo.innerHTML;
-                    });
-                } catch (error) {
-                    // Sin conexión: la lista sigue funcionando y la cancha se actualiza al recargar
-                }
-            }, 1200);
-        });
-    })();
-</script>
-@endpush
 @endsection
 
 @push('scripts')
@@ -576,6 +622,216 @@
         encolar('informe', raiz.dataset.urlInforme, 'PUT', { informe_arbitral: texto === '' ? null : texto });
     });
 
+    // ===== Captura rápida (rediseño de la interfaz) =====
+    // Usa las mismas rutas y la misma cola: tocar a un jugador manda el evento o el cambio de alineación, y cada gol
+    // vuelve a mandar el marcador completo calculado de los goles registrados.
+    const plantel = @json($plantel);
+    const registrados = @json($registrados);
+    const localId = {{ (int) $partido->equipo_local_id }};
+    const visitanteId = {{ (int) $partido->equipo_visitante_id }};
+    const inicioPartido = @json($inicioPartido);
+    let minutoManual = null;
+    let elegido = null;
+
+    function minutoDelReloj() {
+        if (!inicioPartido) return null;
+        const pasados = Math.floor((Date.now() - new Date(inicioPartido).getTime()) / 60000) + 1;
+        return pasados < 1 ? null : Math.min(120, pasados);
+    }
+
+    function minutoActual() {
+        return minutoManual !== null ? minutoManual : minutoDelReloj();
+    }
+
+    function pintarMinuto() {
+        const m = minutoActual();
+        document.getElementById('minuto-actual').textContent = m === null ? '—' : m + "'";
+        document.getElementById('minuto-origen').textContent = minutoManual !== null ? '(a mano)' : (m === null ? '(antes del partido)' : '(reloj del partido)');
+    }
+
+    function moverMinuto(paso) {
+        minutoManual = Math.max(0, Math.min(150, (minutoActual() || 0) + paso));
+        pintarMinuto();
+    }
+
+    // Goles de cada equipo: un gol suma al equipo del jugador; un autogol, al rival
+    function golesDe(equipo) {
+        const eventos = registrados.concat(leerCola().filter((c) => c.tipo === 'evento').map((c) => ({ jugador: c.datos.jugador_id, tipo: c.datos.tipo, autogol: c.datos.autogol })));
+        return eventos.filter((e) => e.tipo === 'Gol').filter((e) => {
+            const jugador = plantel.find((j) => j.id === e.jugador);
+            if (!jugador) return false;
+            return e.autogol ? jugador.equipo !== equipo : jugador.equipo === equipo;
+        }).length;
+    }
+
+    function sincronizarMarcador(enviarSiCambia) {
+        const local = golesDe(localId);
+        const visitante = golesDe(visitanteId);
+        document.getElementById('rapido-goles-local').textContent = local;
+        document.getElementById('rapido-goles-visitante').textContent = visitante;
+        const campoLocal = document.getElementById('goles-local');
+        const campoVisitante = document.getElementById('goles-visitante');
+        if (enviarSiCambia && (parseInt(campoLocal.value, 10) !== local || parseInt(campoVisitante.value, 10) !== visitante)) {
+            campoLocal.value = local;
+            campoVisitante.value = visitante;
+            enviarMarcador();
+        }
+    }
+
+    function marcasDe(id) {
+        const propios = registrados.concat(leerCola().filter((c) => c.tipo === 'evento').map((c) => ({ jugador: c.datos.jugador_id, tipo: c.datos.tipo, autogol: c.datos.autogol })))
+            .filter((e) => e.jugador === id);
+        const goles = propios.filter((e) => e.tipo === 'Gol' && !e.autogol).length;
+        const amarillas = propios.filter((e) => e.tipo === 'Amarilla').length;
+        const roja = propios.some((e) => e.tipo === 'Roja');
+        return { goles, amarillas, roja };
+    }
+
+    function chip(jugador, color) {
+        const m = marcasDe(jugador.id);
+        const boton = document.createElement('button');
+        boton.type = 'button';
+        boton.className = 'flex flex-col items-center gap-1';
+        boton.dataset.jugador = jugador.id;
+        boton.setAttribute('aria-label', (jugador.numero ?? '') + ' ' + jugador.completo);
+        const camisa = document.createElement('span');
+        camisa.className = 'relative grid h-10 w-10 place-items-center rounded-xl text-white font-black italic shadow';
+        camisa.style.background = color;
+        camisa.style.boxShadow = elegido === jugador.id ? '0 0 0 3px #fff, 0 0 0 6px #ffb020' : '0 0 0 2px rgba(255,255,255,.9)';
+        camisa.style.opacity = m.roja ? '.45' : '1';
+        camisa.textContent = jugador.numero ?? '·';
+        const insignia = (texto, fondo, lado) => {
+            const i = document.createElement('span');
+            i.className = 'absolute grid h-[18px] min-w-[18px] place-items-center rounded-full px-1 text-[10px] font-bold not-italic';
+            i.style.cssText += 'top:-6px;' + lado + ':-7px;background:' + fondo + ';color:' + (fondo === '#ffd23a' || fondo === '#ffb020' ? '#0d1220' : '#fff');
+            i.textContent = texto;
+            camisa.append(i);
+        };
+        if (jugador.capitan) insignia('C', '#ffb020', 'left');
+        if (m.roja) insignia('R', '#e11d48', 'right');
+        else if (m.amarillas) insignia(m.amarillas > 1 ? '2A' : 'A', '#ffd23a', 'right');
+        else if (m.goles) insignia('⚽' + (m.goles > 1 ? m.goles : ''), '#1f5eff', 'right');
+        const nombreChip = document.createElement('span');
+        nombreChip.className = 'max-w-[88px] truncate rounded-full bg-gray-950/80 px-2 py-0.5 text-[11px] font-semibold text-white';
+        nombreChip.textContent = jugador.nombre;
+        boton.append(camisa, nombreChip);
+        boton.addEventListener('click', () => abrirHoja(jugador.id));
+        return boton;
+    }
+
+    function pintarCanchas() {
+        document.querySelectorAll('[data-cancha-rapida]').forEach((cancha) => {
+            const equipo = parseInt(cancha.dataset.canchaRapida, 10);
+            const color = cancha.dataset.color;
+            cancha.querySelectorAll('[data-jugador]').forEach((el) => el.remove());
+            const enCancha = plantel.filter((j) => j.equipo === equipo && j.asistio);
+            const portero = enCancha.find((j) => j.numero === 1) || enCancha[enCancha.length - 1];
+            const campo = enCancha.filter((j) => j !== portero);
+            const porFila = campo.length > 9 ? 4 : 3;
+            const filas = [];
+            for (let i = 0; i < campo.length; i += porFila) filas.push(campo.slice(i, i + porFila));
+            const colocar = (jugador, x, y) => {
+                const c = chip(jugador, portero === jugador ? '#ffb020' : color);
+                c.style.cssText = 'position:absolute;left:' + x + '%;top:' + y + '%;transform:translate(-50%,-50%)';
+                cancha.append(c);
+            };
+            filas.forEach((fila, i) => {
+                const y = filas.length === 1 ? 45 : 70 - i * (52 / Math.max(1, filas.length - 1));
+                fila.forEach((jugador, j) => colocar(jugador, (100 * (j + 1)) / (fila.length + 1), y));
+            });
+            if (portero) colocar(portero, 50, 88);
+            const banca = document.querySelector('[data-banca-rapida="' + equipo + '"]');
+            banca.innerHTML = '';
+            plantel.filter((j) => j.equipo === equipo && !j.asistio).forEach((j) => banca.append(chip(j, '#435683')));
+        });
+        sincronizarMarcador(false);
+    }
+
+    function jugadorPorId(id) {
+        return plantel.find((j) => j.id === id);
+    }
+
+    function abrirHoja(id) {
+        elegido = id;
+        const jugador = jugadorPorId(id);
+        document.getElementById('hoja-nombre').textContent = (jugador.numero ?? '') + ' ' + jugador.completo;
+        const m = minutoActual();
+        document.getElementById('hoja-minuto').textContent = m === null ? '' : '· minuto ' + m;
+        document.getElementById('hoja-asistencia').textContent = jugador.asistio ? 'No vino (a la banca)' : 'Sí vino (a la cancha)';
+        document.getElementById('hoja-jugador').classList.remove('hidden');
+        pintarCanchas();
+    }
+
+    function cerrarHoja() {
+        elegido = null;
+        document.getElementById('hoja-jugador').classList.add('hidden');
+        pintarCanchas();
+    }
+
+    function cambiarAlineacion(jugador, datos) {
+        const url = raiz.dataset.urlAlineacion.replace(/\/0$/, '/' + jugador.id);
+        encolar('alineacion', url, 'PUT', datos);
+        // Mantiene la lista detallada al día
+        const fila = document.querySelector('[data-alineacion="' + jugador.id + '"]');
+        if (fila && 'asistio' in datos) fila.querySelector('[data-campo="asistio"]').checked = datos.asistio;
+        if (fila && datos.es_capitan) fila.querySelector('[data-campo="es_capitan"]').checked = true;
+    }
+
+    document.querySelectorAll('#hoja-jugador [data-accion]').forEach((boton) => boton.addEventListener('click', () => {
+        const jugador = jugadorPorId(elegido);
+        if (!jugador) return;
+        const accion = boton.dataset.accion;
+        if (accion === 'asistencia') {
+            jugador.asistio = !jugador.asistio;
+            cambiarAlineacion(jugador, { asistio: jugador.asistio });
+        } else if (accion === 'capitan') {
+            plantel.filter((j) => j.equipo === jugador.equipo).forEach((j) => { j.capitan = false; });
+            jugador.capitan = true;
+            cambiarAlineacion(jugador, { es_capitan: true });
+        } else {
+            if (!jugador.asistio) {
+                jugador.asistio = true;
+                cambiarAlineacion(jugador, { asistio: true });
+            }
+            const tipo = accion === 'amarilla' ? 'Amarilla' : accion === 'roja' ? 'Roja' : 'Gol';
+            encolar('evento', raiz.dataset.urlEventos, 'POST', { jugador_id: jugador.id, tipo: tipo, minuto: minutoActual(), autogol: accion === 'autogol' });
+            if (tipo === 'Gol') sincronizarMarcador(true);
+        }
+        cerrarHoja();
+    }));
+
+    document.getElementById('hoja-cerrar').addEventListener('click', cerrarHoja);
+    document.getElementById('minuto-menos').addEventListener('click', () => moverMinuto(-1));
+    document.getElementById('minuto-mas').addEventListener('click', () => moverMinuto(1));
+
+    // Un toque: los 11 primeros de la plantilla a la cancha
+    document.querySelectorAll('[data-titulares]').forEach((boton) => boton.addEventListener('click', () => {
+        const equipo = parseInt(boton.dataset.titulares, 10);
+        plantel.filter((j) => j.equipo === equipo).forEach((jugador, i) => {
+            const debe = i < 11;
+            if (jugador.asistio !== debe) {
+                jugador.asistio = debe;
+                cambiarAlineacion(jugador, { asistio: debe });
+            }
+        });
+        pintarCanchas();
+    }));
+
+    // Si se corrige la lista detallada, la cancha la sigue
+    document.querySelectorAll('[data-alineacion] [data-campo]').forEach((control) => control.addEventListener('change', () => {
+        const jugador = jugadorPorId(parseInt(control.closest('[data-alineacion]').dataset.alineacion, 10));
+        if (!jugador) return;
+        if (control.dataset.campo === 'asistio') jugador.asistio = control.checked;
+        if (control.dataset.campo === 'numero_camiseta') jugador.numero = control.value === '' ? null : parseInt(control.value, 10);
+        if (control.dataset.campo === 'es_capitan' && control.checked) {
+            plantel.filter((j) => j.equipo === jugador.equipo).forEach((j) => { j.capitan = j === jugador; });
+        }
+        pintarCanchas();
+    }));
+
+    pintarMinuto();
+    setInterval(pintarMinuto, 30000);
+
     // Al cargar: muestra en pantalla lo que quedó pendiente de una visita anterior y lo intenta enviar
     leerCola().forEach((cambio) => {
         const d = cambio.datos;
@@ -603,6 +859,19 @@
             }
         }
     });
+
+    // La cola guardada puede traer cambios de alineación: se aplican al plantel antes de pintar
+    leerCola().filter((c) => c.tipo === 'alineacion').forEach((c) => {
+        const jugador = jugadorPorId(parseInt(c.url.split('/').pop(), 10));
+        if (!jugador) return;
+        if ('asistio' in c.datos) jugador.asistio = c.datos.asistio;
+        if ('numero_camiseta' in c.datos) jugador.numero = c.datos.numero_camiseta;
+        if (c.datos.es_capitan) plantel.filter((j) => j.equipo === jugador.equipo).forEach((j) => { j.capitan = j === jugador; });
+    });
+    pintarCanchas();
+    // El marcador sigue a los goles registrados (por ejemplo, después de anular un gol). Si todavía no hay goles
+    // registrados no se toca, para no borrar un marcador capturado a mano
+    sincronizarMarcador(registrados.some((e) => e.tipo === 'Gol'));
 
     reintentar.addEventListener('click', enviar);
     window.addEventListener('online', enviar);
