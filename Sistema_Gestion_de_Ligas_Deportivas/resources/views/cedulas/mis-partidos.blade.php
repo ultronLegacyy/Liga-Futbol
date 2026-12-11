@@ -20,11 +20,6 @@
         'abierta' => ['Cédula abierta', 'bg-amber-400 text-gray-950'],
         'cerrada' => ['Cédula cerrada', 'bg-emerald-500 text-gray-950'],
     ];
-    $iniciales = function (?string $nombre): string {
-        $palabras = preg_split('/\s+/u', trim((string) $nombre), -1, PREG_SPLIT_NO_EMPTY) ?: ['?'];
-
-        return mb_strtoupper(mb_substr($palabras[0], 0, 1).(isset($palabras[1]) ? mb_substr($palabras[1], 0, 1) : mb_substr($palabras[0], 1, 1)));
-    };
 @endphp
 
 <div class="mx-auto max-w-3xl">
@@ -50,12 +45,12 @@
                         @endphp
                         <li class="overflow-hidden rounded-2xl border border-gray-700 bg-gray-800 shadow-lg">
                             <div class="grid grid-cols-[3.5rem_minmax(0,1fr)_3.5rem] items-center gap-3 bg-gray-750 px-4 py-4 text-center">
-                                <span class="grid h-14 w-14 place-items-center rounded-xl bg-electrico/25 font-black italic text-celeste" aria-hidden="true">{{ $iniciales($partido->local?->nombre) }}</span>
+                                <x-portal.escudo :nombre="$partido->local?->nombre" :tamano="56" class="mx-auto" />
                                 <div>
                                     <p class="display text-4xl text-white">{{ $partido->hora_partido ? substr((string) $partido->hora_partido, 0, 5) : '--:--' }}</p>
                                     <p class="mt-1 text-xs text-gray-300">{{ $partido->fecha_partido?->locale('es')->translatedFormat('D j \d\e M') ?? 'Sin fecha' }}</p>
                                 </div>
-                                <span class="grid h-14 w-14 place-items-center rounded-xl bg-electrico/25 font-black italic text-celeste" aria-hidden="true">{{ $iniciales($partido->visitante?->nombre) }}</span>
+                                <x-portal.escudo :nombre="$partido->visitante?->nombre" :tamano="56" class="mx-auto" />
                             </div>
                             <div class="p-4">
                                 <p class="text-lg font-bold leading-snug text-white">{{ $partido->local?->nombre ?? 'Por definir' }} <span class="font-normal text-gray-300">vs.</span> {{ $partido->visitante?->nombre ?? 'Por definir' }}</p>

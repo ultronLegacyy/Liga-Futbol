@@ -9,7 +9,7 @@
     $equipos = [$partido->equipo_local_id => $partido->local?->nombre, $partido->equipo_visitante_id => $partido->visitante?->nombre];
 @endphp
 
-<div class="bg-gray-800 border border-gray-700 rounded-xl p-4 sm:p-6 max-w-3xl">
+<div class="bg-gray-800 border border-gray-700 rounded-xl p-4 sm:p-6 mx-auto max-w-6xl">
     <h2 class="text-xl font-bold text-white mb-1">{{ $partido->local?->nombre }} vs. {{ $partido->visitante?->nombre }}</h2>
     <p class="text-sm text-gray-400 mb-6">
         Partido {{ $partido->id }} · {{ $partido->fecha_partido?->format('d/m/Y') ?? 'Sin fecha' }}
@@ -51,9 +51,22 @@
         <h3 class="text-lg font-semibold text-white mt-6 mb-3">Plantilla vigente</h3>
         <div class="grid gap-6 md:grid-cols-2">
             @foreach ($equipos as $equipoId => $equipoNombre)
-                @php($jugadores = $plantilla?->where('equipo_id', $equipoId) ?? collect())
+                {{-- En bloque y no en línea: Blade empata la forma en línea con el siguiente cierre de bloque --}}
+                @php
+                    $jugadores = $plantilla?->where('equipo_id', $equipoId) ?? collect();
+                @endphp
                 <section aria-label="Plantilla de {{ $equipoNombre }}">
                     <h4 class="font-semibold text-gray-200 mb-2">{{ $equipoNombre }}</h4>
+                    @if ($jugadores->isNotEmpty())
+                        {{-- Formación probable: los primeros 11 de la plantilla en la cancha, el resto en la banca --}}
+                        @php
+                            $formacion = $jugadores->values()->map(fn ($jugador, $i) => (object) [
+                                'jugador' => $jugador, 'jugador_id' => $jugador->id, 'numero_camiseta' => $jugador->dorsal ?? $i + 1,
+                                'asistio' => $i < 11, 'es_capitan' => false,
+                            ]);
+                        @endphp
+                        <x-panel.cancha-alineacion class="mb-4" :equipo="$equipoNombre" :filas="$formacion" :color="$loop->first ? '#c81e3a' : '#1f5eff'" />
+                    @endif
                     @if ($jugadores->isEmpty())
                         <p class="text-sm text-gray-400">El equipo no tiene jugadores en su plantilla.</p>
                     @else
@@ -102,6 +115,9 @@
                 @php($filas = $cedula->alineaciones->where('equipo_id', $equipoId))
                 <section aria-label="Alineación de {{ $equipoNombre }}">
                     <h4 class="font-semibold text-gray-200 mb-2">{{ $equipoNombre }}</h4>
+                    @if ($filas->isNotEmpty())
+                        <x-panel.cancha-alineacion class="mb-4" :equipo="$equipoNombre" :filas="$filas" :color="$loop->first ? '#c81e3a' : '#1f5eff'" />
+                    @endif
                     @if ($filas->isEmpty())
                         {{-- La alineación se toma de la plantilla al abrir la cédula; si quedó vacía, no se registró --}}
                         <p class="text-sm text-gray-400">No se registró la alineación de este equipo.</p>

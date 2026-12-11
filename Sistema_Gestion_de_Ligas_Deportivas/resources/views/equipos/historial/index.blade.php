@@ -24,8 +24,8 @@
         <tbody class="divide-y divide-gray-700">
             @forelse ($equipos as $equipo)
                 <tr>
-                    <td class="px-4 py-3 font-semibold text-white">{{ $equipo->nombre }}</td>
-                    <td class="px-4 py-3">{{ $equipo->club->nombre }}</td>
+                    <td class="px-4 py-3 font-semibold text-white"><span class="inline-flex items-center gap-3"><x-portal.escudo :nombre="$equipo->nombre" :tamano="34" />{{ $equipo->nombre }}</span></td>
+                    <td class="px-4 py-3"><span class="inline-flex items-center gap-3"><x-portal.escudo :nombre="$equipo->club->nombre" :tamano="26" />{{ $equipo->club->nombre }}</span></td>
                     <td class="px-4 py-3">{{ $equipo->total_temporadas }}</td>
                     <td class="px-4 py-3 text-right whitespace-nowrap">
                         <a href="{{ route('equipos.historial.show', $equipo->ultimo_id) }}" class="text-blue-400 hover:underline focus:outline-none focus:ring-2 focus:ring-blue-400 rounded">
