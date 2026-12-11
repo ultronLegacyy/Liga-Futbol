@@ -51,7 +51,10 @@
         <h3 class="text-lg font-semibold text-white mt-6 mb-3">Plantilla vigente</h3>
         <div class="grid gap-6 md:grid-cols-2">
             @foreach ($equipos as $equipoId => $equipoNombre)
-                @php($jugadores = $plantilla?->where('equipo_id', $equipoId) ?? collect())
+                {{-- En bloque y no en línea: Blade empata la forma en línea con el siguiente cierre de bloque --}}
+                @php
+                    $jugadores = $plantilla?->where('equipo_id', $equipoId) ?? collect();
+                @endphp
                 <section aria-label="Plantilla de {{ $equipoNombre }}">
                     <h4 class="font-semibold text-gray-200 mb-2">{{ $equipoNombre }}</h4>
                     @if ($jugadores->isNotEmpty())
