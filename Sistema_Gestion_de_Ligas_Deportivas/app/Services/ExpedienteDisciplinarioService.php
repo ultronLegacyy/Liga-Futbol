@@ -9,6 +9,7 @@ use App\Models\ExpedienteDisciplinario;
 use App\Models\ExpedienteEvidencia;
 use App\Models\ExpedienteInvolucrado;
 use App\Models\Partido;
+use App\Models\Sancion;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -62,7 +63,8 @@ class ExpedienteDisciplinarioService
                         'estado' => ExpedienteDisciplinario::ESTADO_ABIERTO,
                     ]);
 
-                    $year = now()->year;
+                    // El año del folio en hora de México: una cédula cerrada el 31/12 en la noche es del año que termina (auditoría 07/12, B3)
+                    $year = now(Sancion::ZONA_HORARIA)->year;
                     $folio = sprintf('EXP-%d-%04d', $year, $expediente->id);
                     $expediente->update(['folio' => $folio]);
 
