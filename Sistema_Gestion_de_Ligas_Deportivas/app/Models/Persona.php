@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Models\Concerns\Auditable;
 use Database\Factories\PersonaFactory;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -17,6 +18,7 @@ use Illuminate\Support\Collection;
  * @property int $id
  * @property string $nombre
  * @property string $apellidos
+ * @property-read string $nombre_completo
  * @property Carbon $fecha_nacimiento
  * @property string $curp
  * @property Carbon|null $created_at
@@ -135,5 +137,15 @@ class Persona extends Model
     public function sanciones(): HasMany
     {
         return $this->hasMany(Sancion::class, 'persona_id');
+    }
+
+    /**
+     * «Nombre Apellidos»; lo usan las vistas de partidos y jornadas para el árbitro (antes salía «Árbitro #id»).
+     *
+     * @return Attribute<string, never>
+     */
+    protected function nombreCompleto(): Attribute
+    {
+        return Attribute::get(fn (): string => trim($this->nombre.' '.$this->apellidos));
     }
 }
