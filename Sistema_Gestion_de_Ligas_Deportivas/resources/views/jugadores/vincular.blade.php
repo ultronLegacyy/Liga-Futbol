@@ -7,7 +7,7 @@
 <div class="mx-auto max-w-xl">
     <div class="rounded-xl border border-gray-700 bg-gray-800 p-8 shadow-xl">
         <p class="text-sm font-semibold uppercase tracking-widest text-emerald-400">
-            HU-016 · Vinculación de cuenta
+            Vinculación de cuenta
         </p>
 
         <h1 class="mt-3 text-2xl font-bold text-white">

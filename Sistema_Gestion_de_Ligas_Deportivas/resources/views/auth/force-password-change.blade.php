@@ -11,7 +11,7 @@
     <main class="w-full max-w-md">
         <div class="bg-gray-800 border border-gray-700 rounded-xl p-6 sm:p-8">
             <h1 class="text-xl font-bold text-white mb-2">Cambia tu contraseña</h1>
-            <p class="text-sm text-gray-400 mb-6">Por seguridad (RNF-26), define una contraseña nueva antes de usar el sistema. La temporal deja de servir.</p>
+            <p class="text-sm text-gray-400 mb-6">Por seguridad, define una contraseña nueva antes de usar el sistema. La temporal deja de servir.</p>
 
             @if ($errors->any())
                 <div role="alert" class="mb-6 px-4 py-3 rounded-lg bg-red-500/10 border border-red-500/30 text-red-400 text-sm">

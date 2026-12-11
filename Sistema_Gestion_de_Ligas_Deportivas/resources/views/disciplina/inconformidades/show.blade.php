@@ -8,7 +8,7 @@
     <div class="flex flex-wrap items-end justify-between gap-4">
         <div>
             <p class="text-sm font-semibold uppercase tracking-widest text-emerald-400">
-                RF-10.5 · Trazabilidad e Inmutabilidad Disciplinaria
+                Trazabilidad e Inmutabilidad Disciplinaria
             </p>
             <h1 class="mt-2 text-3xl font-bold text-white">
                 Inconformidad {{ $inconformidadOriginal->folio ?? '#'.$inconformidadOriginal->id }}
@@ -39,7 +39,7 @@
     <section class="rounded-xl border border-gray-700 bg-gray-800 p-6 space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-3 border-b border-gray-700 pb-3">
             <div>
-                <span class="rounded bg-cyan-500/20 px-2.5 py-1 text-xs font-semibold text-cyan-300">Primera Instancia · Comisión Disciplinaria / Tribunal de Penas</span>
+                <span class="rounded bg-cyan-500/20 px-2.5 py-1 text-xs font-semibold text-cyan-300">Primera Instancia · Tribunal de Penas</span>
                 <h2 class="mt-2 text-lg font-bold text-white">{{ $inconformidadOriginal->folio ?? '#'.$inconformidadOriginal->id }}</h2>
             </div>
 
@@ -67,7 +67,14 @@
                     </p>
                 @endif
                 @if ($inconformidadOriginal->sancion)
-                    <p><strong class="text-gray-200">Sanción vinculada:</strong> Sanción #{{ $inconformidadOriginal->sancion->id }} ({{ $inconformidadOriginal->sancion->estado }})</p>
+                    @php
+                        $sancionVinculada = $inconformidadOriginal->sancion;
+                    @endphp
+                    <p><strong class="text-gray-200">Sanción vinculada:</strong> {{ $sancionVinculada->tipoMostrado() }}{{ $sancionVinculada->persona ? ' a '.$sancionVinculada->persona->nombre.' '.$sancionVinculada->persona->apellidos : '' }} ({{ $sancionVinculada->estado }})</p>
+                    {{-- Admitir no revoca la sanción salvo que se marque la revocación; se dice para que no parezca un error --}}
+                    @if ($inconformidadOriginal->estado === App\Models\RecursoInconformidad::ESTADO_ADMITIDO && $sancionVinculada->estaVigente())
+                        <p class="text-xs text-amber-300">Se admitió la inconformidad sin revocar la sanción: la sanción sigue vigente.</p>
+                    @endif
                 @endif
                 @if ($inconformidadOriginal->expediente)
                     <p>
@@ -170,7 +177,7 @@
         <section class="rounded-xl border border-indigo-500/40 bg-gray-800 p-6 space-y-4">
             <div class="flex flex-wrap items-center justify-between gap-3 border-b border-gray-700 pb-3">
                 <div>
-                    <span class="rounded bg-indigo-500/20 px-2.5 py-1 text-xs font-semibold text-indigo-300">Segunda Instancia · Recurso de Apelación (HU-049)</span>
+                    <span class="rounded bg-indigo-500/20 px-2.5 py-1 text-xs font-semibold text-indigo-300">Segunda Instancia · Recurso de Apelación</span>
                     <h2 class="mt-2 text-lg font-bold text-white">{{ $recursoSegundaInstancia->folio ?? '#'.$recursoSegundaInstancia->id }}</h2>
                 </div>
 
@@ -263,9 +270,9 @@
             @else
                 <section class="rounded-xl border border-amber-500/40 bg-amber-950/20 p-6 space-y-4">
                     <div>
-                        <h2 class="text-lg font-bold text-amber-200">Interponer Recurso de Segunda Instancia (HU-049)</h2>
+                        <h2 class="text-lg font-bold text-amber-200">Interponer Recurso de Segunda Instancia</h2>
                         <p class="text-xs text-gray-300 mt-1">
-                            La Comisión Disciplinaria falló en contra del club. Puede apelar ante segunda instancia
+                            El Tribunal de Penas falló en contra del club. Puede apelar ante segunda instancia
                             @if ($limiteApelacion !== null)
                                 hasta el <strong class="text-white">{{ $limiteApelacion->format('d/m/Y H:i') }}</strong> ({{ $plazoApelacionHoras }} horas).
                             @else
@@ -302,7 +309,7 @@
         <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
                 <h2 class="text-lg font-bold text-white">Historial Inmutable de Actuaciones y Resoluciones</h2>
-                <p class="text-xs text-gray-400">Registro cronológico conjunto de primera instancia y recurso de segunda instancia (RF-10.5).</p>
+                <p class="text-xs text-gray-400">Registro cronológico conjunto de primera instancia y recurso de segunda instancia.</p>
             </div>
             <span class="rounded border border-emerald-700/60 bg-emerald-950/40 px-2.5 py-1 text-xs font-semibold text-emerald-300">
                 Solo lectura · Inmutable
@@ -317,7 +324,7 @@
                     <div class="rounded-lg border border-gray-700 bg-gray-900/60 p-4 text-xs space-y-1">
                         <div class="flex flex-wrap items-center justify-between gap-2">
                             <span class="font-semibold text-white">
-                                {{ $entrada->instancia === 'segunda' ? '2.ª Instancia' : '1.ª Instancia' }} · {{ str_replace('_', ' ', ucfirst($entrada->tipo_evento)) }}
+                                {{ $entrada->instancia === 'segunda' ? '2.ª Instancia' : '1.ª Instancia' }} · {{ ['presentacion_primera_instancia' => 'Presentación de la inconformidad', 'resolucion_primera_instancia' => 'Resolución de primera instancia', 'presentacion_segunda_instancia' => 'Presentación de la apelación', 'resolucion_segunda_instancia' => 'Resolución de segunda instancia'][$entrada->tipo_evento] ?? str_replace('_', ' ', ucfirst($entrada->tipo_evento)) }}
                             </span>
                             <span class="text-gray-400">
                                 {{ $entrada->created_at?->timezone(\App\Models\RecursoInconformidad::ZONA_HORARIA)->format('d/m/Y H:i:s') }}

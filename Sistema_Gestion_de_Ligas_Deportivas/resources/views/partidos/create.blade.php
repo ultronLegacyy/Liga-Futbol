@@ -11,7 +11,7 @@
 <div class="bg-gray-800 border border-gray-700 rounded-xl p-4 sm:p-6 max-w-3xl space-y-6">
     <div class="flex flex-col sm:flex-row sm:justify-between sm:items-start gap-4">
         <div>
-            <h2 class="text-xl font-bold text-white">Programar Partido (IU-16)</h2>
+            <h2 class="text-xl font-bold text-white">Programar Partido</h2>
             <p class="text-sm text-gray-400">
                 Jornada {{ $jornada->numero_jornada }} · {{ $grupo->nombre }} ({{ $grupo->categoria->nombre }})
             </p>
@@ -23,7 +23,7 @@
 
     @if ($jornada->equipoDescanso)
         <div class="bg-blue-900/30 border border-blue-500/30 rounded-lg p-3 text-sm text-blue-300">
-            <strong>Aviso de descanso:</strong> El equipo <span class="font-bold underline">{{ $jornada->equipoDescanso->nombre }}</span> descansa en esta jornada y no puede ser programado en ningún partido (RF-06.2).
+            <strong>Aviso de descanso:</strong> El equipo <span class="font-bold underline">{{ $jornada->equipoDescanso->nombre }}</span> descansa en esta jornada y no puede ser programado en ningún partido.
         </div>
     @endif
 

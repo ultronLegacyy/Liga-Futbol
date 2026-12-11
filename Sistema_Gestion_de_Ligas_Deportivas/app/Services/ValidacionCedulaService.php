@@ -106,7 +106,7 @@ class ValidacionCedulaService
         } elseif (($sancion = $this->controlSanciones->obtenerSancionVigenteJugador($jugador, $fechaPartido)) !== null) {
             $hallazgos[] = [
                 'tipo' => self::SUSPENDIDO,
-                'mensaje' => "[IU-05] {$this->nombre($jugador)} ({$equipos[$equipoId]}) cuenta con sanción deportiva vigente ({$sancion->explicacionRegla()}) y aparece en la cédula.",
+                'mensaje' => "{$this->nombre($jugador)} ({$equipos[$equipoId]}) cuenta con sanción deportiva vigente ({$sancion->explicacionRegla()}) y aparece en la cédula.",
             ];
         }
 

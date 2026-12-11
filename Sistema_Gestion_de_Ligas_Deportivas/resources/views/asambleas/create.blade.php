@@ -5,7 +5,7 @@
 @section('content')
 <main class="mx-auto max-w-3xl p-6">
     <div class="mb-6">
-        <p class="text-sm font-semibold uppercase tracking-widest text-emerald-400">HU-053 · Convocatoria</p>
+        <p class="text-sm font-semibold uppercase tracking-widest text-emerald-400">Convocatoria</p>
         <h1 class="mt-2 text-3xl font-bold text-white">Convocar asamblea de delegados</h1>
     </div>
 

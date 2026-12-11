@@ -42,6 +42,9 @@ class ExpedienteDisciplinario extends Model
 
     public const ESTADO_RESUELTO = 'Resuelto';
 
+    // Cómo se muestra el origen guardado; un origen desconocido se muestra tal cual
+    public const ORIGENES = ['cedula_arbitral' => 'Cédula arbitral'];
+
     protected $table = 'expedientes_disciplinarios';
 
     protected $fillable = [
@@ -212,5 +215,10 @@ class ExpedienteDisciplinario extends Model
     public function sanciones(): HasMany
     {
         return $this->hasMany(Sancion::class, 'expediente_id')->orderByDesc('id');
+    }
+
+    public function origenMostrado(): string
+    {
+        return self::ORIGENES[$this->origen] ?? (string) $this->origen;
     }
 }

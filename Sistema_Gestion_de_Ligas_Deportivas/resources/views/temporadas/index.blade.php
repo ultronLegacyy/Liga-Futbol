@@ -13,11 +13,13 @@
             </p>
         </div>
 
+        @can('create', App\Models\Temporada::class)
         <a href="{{ route('temporadas.create', array_filter(['tipo' => in_array($tipoFiltro ?? '', ['liga', 'copa', 'especial'], true) ? $tipoFiltro : null])) }}"
            class="inline-flex min-h-11 shrink-0 items-center justify-center rounded-lg bg-green-600 px-4 py-3 text-sm font-semibold text-white transition hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-green-400 focus:ring-offset-2 focus:ring-offset-gray-800">
             <span aria-hidden="true" class="mr-2">+</span>
             Nueva temporada
         </a>
+        @endcan
     </div>
 
     @php
@@ -93,11 +95,13 @@
                                    aria-label="Ver temporada {{ $temporada->nombre }}">
                                     Ver
                                 </a>
+                                @can('update', $temporada)
                                 <a href="{{ route('temporadas.edit', $temporada) }}"
                                    class="rounded text-yellow-300 underline-offset-4 hover:underline focus:outline-none focus:ring-2 focus:ring-yellow-400 focus:ring-offset-2 focus:ring-offset-gray-800"
                                    aria-label="Editar temporada {{ $temporada->nombre }}">
                                     Editar
                                 </a>
+                                @endcan
                             </div>
                         </td>
                     </tr>

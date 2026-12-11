@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Validator;
 use JsonException;
 
@@ -26,6 +27,41 @@ class StoreReglasTemporadaRequest extends FormRequest
     /**
      * @return array<string, array<int, string>>
      */
+    /**
+     * El formulario manda campos (puntos, desempates, cuotas…); se arman en el mismo JSON que se valida y se guarda.
+     * Quien mande reglas_json directo (API, pruebas) sigue igual.
+     */
+    protected function prepareForValidation(): void
+    {
+        $campos = $this->input('reglas');
+        if ($this->filled('reglas_json') || ! is_array($campos)) {
+            return;
+        }
+
+        // "3" llega como texto: se convierte a número para que la validación lo acepte; lo demás se deja para que la rechace
+        $numero = fn (mixed $valor): mixed => is_string($valor) && is_numeric(trim($valor)) ? trim($valor) + 0 : $valor;
+        $renglones = function (mixed $filas, callable $valor): array {
+            $resultado = [];
+            foreach (is_array($filas) ? $filas : [] as $fila) {
+                $nombre = is_array($fila) ? Str::slug((string) ($fila['nombre'] ?? ''), '_') : '';
+                if ($nombre !== '') {
+                    $resultado[$nombre] = $valor($fila['valor'] ?? null);
+                }
+            }
+
+            return $resultado;
+        };
+        $grupo = fn (string $clave): array => is_array($campos[$clave] ?? null) ? $campos[$clave] : [];
+
+        $this->merge(['reglas_json' => json_encode([
+            'cuotas' => $renglones($campos['cuotas'] ?? [], $numero),
+            'fechas_limite' => $renglones($campos['fechas_limite'] ?? [], fn (mixed $fecha): string => trim((string) $fecha)),
+            'clasificacion' => array_map(fn (string $campo): mixed => $numero($grupo('clasificacion')[$campo] ?? null), ['puntos_victoria' => 'puntos_victoria', 'puntos_empate' => 'puntos_empate', 'puntos_derrota' => 'puntos_derrota']),
+            'desempates' => array_values(array_filter(array_map('strval', (array) ($campos['desempates'] ?? [])), fn (string $criterio): bool => $criterio !== '')),
+            'ascenso_descenso' => array_map(fn (string $campo): mixed => $numero($grupo('ascenso_descenso')[$campo] ?? null), ['equipos_ascienden' => 'equipos_ascienden', 'equipos_descienden' => 'equipos_descienden']),
+        ], JSON_UNESCAPED_UNICODE)]);
+    }
+
     public function rules(): array
     {
         return [

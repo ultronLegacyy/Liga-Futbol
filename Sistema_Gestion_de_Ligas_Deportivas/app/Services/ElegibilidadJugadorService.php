@@ -127,10 +127,10 @@ class ElegibilidadJugadorService
         // Solo «Activo» participa: cualquier otro estado del padrón bloquea, del lado seguro (RNF-43)
         return match ($jugador->estado_elegibilidad) {
             'Activo' => [],
-            'Suspendido' => [['motivo' => 'El jugador está suspendido en el padrón.', 'regla' => 'HU-018 · estado del jugador']],
-            'Baja' => [['motivo' => 'El jugador está dado de baja.', 'regla' => 'HU-017 · baja del jugador']],
-            'Inelegible' => [['motivo' => 'El jugador está marcado como inelegible en el padrón.', 'regla' => 'HU-018 · estado del jugador']],
-            default => [['motivo' => 'El jugador no está activo en el padrón ('.$jugador->estado_elegibilidad.').', 'regla' => 'HU-018 · estado del jugador']],
+            'Suspendido' => [['motivo' => 'El jugador está suspendido en el padrón.', 'regla' => 'estado del jugador']],
+            'Baja' => [['motivo' => 'El jugador está dado de baja.', 'regla' => 'baja del jugador']],
+            'Inelegible' => [['motivo' => 'El jugador está marcado como inelegible en el padrón.', 'regla' => 'estado del jugador']],
+            default => [['motivo' => 'El jugador no está activo en el padrón ('.$jugador->estado_elegibilidad.').', 'regla' => 'estado del jugador']],
         };
     }
 
@@ -143,7 +143,7 @@ class ElegibilidadJugadorService
 
         return $sancion === null ? [] : [[
             'motivo' => 'Tiene una sanción deportiva vigente ('.$sancion->explicacionRegla().').',
-            'regla' => 'HU-047 · RF-10.4 sanción vigente',
+            'regla' => 'sanción vigente',
         ]];
     }
 
@@ -168,7 +168,7 @@ class ElegibilidadJugadorService
 
         return $pendiente ? [[
             'motivo' => 'Tiene la cuota de inscripción de la temporada pendiente de pago.',
-            'regla' => 'RF-13.1 · HU-050/HU-051 cuota cubierta',
+            'regla' => 'cuota cubierta',
         ]] : [];
     }
 
@@ -186,7 +186,7 @@ class ElegibilidadJugadorService
 
         return $faltan === [] ? [] : [[
             'motivo' => 'Registro incompleto: falta '.implode(' y ', $faltan).'.',
-            'regla' => 'HU-016 · documentos obligatorios del registro',
+            'regla' => 'documentos obligatorios del registro',
         ]];
     }
 
@@ -200,7 +200,7 @@ class ElegibilidadJugadorService
         try {
             $this->reglaEdad->validarAlineacion($jugador);
         } catch (ValidationException $error) {
-            $motivos[] = ['motivo' => (string) collect($error->errors())->flatten()->first(), 'regla' => 'HU-021 · edad de la categoría'];
+            $motivos[] = ['motivo' => (string) collect($error->errors())->flatten()->first(), 'regla' => 'edad de la categoría'];
         }
 
         $categoria = $jugador->equipo?->grupo?->categoria;
@@ -227,7 +227,7 @@ class ElegibilidadJugadorService
             } catch (ValidationException) {
                 $motivos[] = [
                     'motivo' => 'Juega en una categoría superior a la permitida: está inscrito en «'.$origen->nombre.'» y solo puede subir una categoría.',
-                    'regla' => 'RF-04.4 · salto de una categoría',
+                    'regla' => 'salto de una categoría',
                 ];
                 break;
             }
@@ -241,6 +241,6 @@ class ElegibilidadJugadorService
      */
     private function noVerificado(string $motivo): array
     {
-        return ['estado' => self::NO_VERIFICADO, 'motivos' => [['motivo' => $motivo.' No se habilita hasta verificarla.', 'regla' => 'RNF-43 · no verificado']]];
+        return ['estado' => self::NO_VERIFICADO, 'motivos' => [['motivo' => $motivo.' No se habilita hasta verificarla.', 'regla' => 'no verificado']]];
     }
 }

@@ -214,7 +214,7 @@ class DisciplinaResolucionService
 
             if ($publicarEnBoletin && ! $validarInmediatamente) {
                 throw ValidationException::withMessages([
-                    'publicar_en_boletin' => 'RNF-44: No se puede publicar una sanción en el boletín sin validarla formalmente.',
+                    'publicar_en_boletin' => 'No se puede publicar una sanción en el boletín sin validarla formalmente.',
                 ]);
             }
 

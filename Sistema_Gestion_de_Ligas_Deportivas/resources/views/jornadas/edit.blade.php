@@ -69,7 +69,7 @@
 
         <x-form.field
             name="equipo_descanso_id"
-            label="Equipo que descansa (RF-06.2)"
+            label="Equipo que descansa"
             help="El equipo asignado no debe tener partidos activos programados en esta jornada."
             :error="$errors->first('equipo_descanso_id')"
         >

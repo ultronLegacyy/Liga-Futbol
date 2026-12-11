@@ -89,7 +89,7 @@
                 <th scope="col" class="px-4 py-3 text-left">Jornada</th>
                 <th scope="col" class="px-4 py-3 text-left">Fechas</th>
                 <th scope="col" class="px-4 py-3 text-center">Partidos</th>
-                <th scope="col" class="px-4 py-3 text-left">Equipo en Descanso (RF-06.2)</th>
+                <th scope="col" class="px-4 py-3 text-left">Equipo en Descanso</th>
                 <th scope="col" class="px-4 py-3 text-right">Acciones</th>
             </tr>
         </thead>
@@ -157,7 +157,7 @@
     @if (isset($ajustesGrupo) && $ajustesGrupo->isNotEmpty())
         <div class="pt-6 border-t border-gray-700 space-y-3">
             <div>
-                <h3 class="text-lg font-bold text-white">Historial de ajustes manuales del grupo (HU-034)</h3>
+                <h3 class="text-lg font-bold text-white">Historial de ajustes manuales del grupo</h3>
                 <p class="text-xs text-gray-400">
                     Bitácora auditable de todos los ajustes manuales realizados sobre borradores de este grupo (incluye jornadas regeneradas).
                 </p>

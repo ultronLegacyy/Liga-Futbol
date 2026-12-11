@@ -68,7 +68,7 @@
 
         <x-form.field
             name="equipo_descanso_id"
-            label="Equipo que descansa (RF-06.2)"
+            label="Equipo que descansa"
             help="{{ $grupo->tieneEquiposImpares() ? 'El grupo tiene un número impar de equipos. Se recomienda registrar qué equipo descansa en esta jornada.' : 'Opcional. Para grupos pares normalmente no se requiere descanso.' }}"
             :error="$errors->first('equipo_descanso_id')"
         >

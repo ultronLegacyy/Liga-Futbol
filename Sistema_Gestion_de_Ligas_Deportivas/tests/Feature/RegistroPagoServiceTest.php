@@ -133,7 +133,7 @@ class RegistroPagoServiceTest extends TestCase
     {
         $this->temporada->update(['estado' => 'cerrada']);
 
-        $this->assertRechazo('100.00', [], 'cargo', 'La temporada del cargo está cerrada: solo se consulta (RF-01.4).');
+        $this->assertRechazo('100.00', [], 'cargo', 'La temporada del cargo está cerrada: solo se consulta.');
     }
 
     #[DataProvider('montosInvalidos')]

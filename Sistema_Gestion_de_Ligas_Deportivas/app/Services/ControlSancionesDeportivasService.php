@@ -28,7 +28,7 @@ class ControlSancionesDeportivasService
         if ($sancionJugador !== null) {
             $persona = $jugadorModel->persona;
             $nombre = $persona ? "{$persona->nombre} {$persona->apellidos}" : "Jugador #{$jugadorModel->id}";
-            $mensaje = "[IU-05] Jugador no elegible: {$nombre} se encuentra inhabilitado por sanción deportiva vigente ({$sancionJugador->explicacionRegla()}).";
+            $mensaje = "Jugador no elegible: {$nombre} se encuentra inhabilitado por sanción deportiva vigente ({$sancionJugador->explicacionRegla()}).";
 
             throw ValidationException::withMessages([
                 'jugador_id' => $mensaje,

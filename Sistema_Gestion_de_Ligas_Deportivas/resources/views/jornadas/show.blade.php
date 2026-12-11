@@ -175,7 +175,7 @@
                     @endif
                 </h3>
                 <p class="text-xs text-gray-400 mt-1">
-                    En grupos impares, cada jornada un equipo descansa y no debe tener partidos programados (RF-06.2).
+                    En grupos impares, cada jornada un equipo descansa y no debe tener partidos programados.
                 </p>
                 <div class="mt-2">
                     @if ($jornada->equipoDescanso)
@@ -222,7 +222,7 @@
     <div class="bg-gray-800 border border-gray-700 rounded-xl p-4 sm:p-6 space-y-4">
         <div class="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4">
             <div>
-                <h3 class="text-lg font-bold text-white">Partidos programados (IU-16)</h3>
+                <h3 class="text-lg font-bold text-white">Partidos programados</h3>
                 <p class="text-xs text-gray-400">Asignación manual de local, visitante, cancha, fecha, hora y árbitro.</p>
             </div>
 
@@ -232,7 +232,7 @@
                         <form action="{{ route('jornadas.generar-partidos', $jornada) }}" method="POST" class="inline">
                             @csrf
                             <button type="submit" class="px-3 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-medium text-sm rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-400 transition">
-                                Generar partidos automáticamente (HU-032)
+                                Generar partidos automáticamente
                             </button>
                         </form>
                     @endcan
@@ -367,7 +367,7 @@
             @endphp
             <div class="bg-gray-800 border border-gray-700 rounded-xl p-4 sm:p-6 space-y-4">
                 <div>
-                    <h3 class="text-lg font-bold text-white">Ajuste manual del borrador entre partidos (HU-034 / RF-07.4)</h3>
+                    <h3 class="text-lg font-bold text-white">Ajuste manual del borrador entre partidos</h3>
                     <p class="text-xs text-gray-400">
                         Intercambia canchas y horarios entre dos partidos en borrador, o reorganiza enfrentamientos entre partidos y el equipo en descanso registrando quién realiza el ajuste y por qué.
                     </p>
@@ -503,7 +503,7 @@
     @if ($jornada->esGeneradaAutomaticamente() || $jornada->ajustesProgramacion->isNotEmpty())
         <div class="bg-gray-800 border border-gray-700 rounded-xl p-4 sm:p-6 space-y-4">
             <div>
-                <h3 class="text-lg font-bold text-white">Historial de ajustes manuales del borrador (HU-034)</h3>
+                <h3 class="text-lg font-bold text-white">Historial de ajustes manuales del borrador</h3>
                 <p class="text-xs text-gray-400">
                     Trazabilidad de quién ajustó manualmente la programación generada y por qué motivo.
                 </p>

@@ -185,7 +185,7 @@ class PagoControllerTest extends TestCase
             ->followingRedirects()
             ->post(route('cargos.pagos.store', $this->cargo), $this->datos('100.00'))
             ->assertOk()
-            ->assertSee('La temporada del cargo está cerrada: solo se consulta (RF-01.4).')
+            ->assertSee('La temporada del cargo está cerrada: solo se consulta.')
             ->assertDontSee('Registrar pago');
 
         $this->assertSame(0, $this->cargo->pagos()->count());

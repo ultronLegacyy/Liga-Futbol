@@ -142,7 +142,7 @@ class RegistroCargoServiceTest extends TestCase
     {
         $this->temporada->update(['estado' => 'cerrada']);
 
-        $this->assertRechazo([], 'temporada_id', 'La temporada está cerrada: sus cargos solo se consultan (RF-01.4).');
+        $this->assertRechazo([], 'temporada_id', 'La temporada está cerrada: sus cargos solo se consultan.');
     }
 
     public function test_rechaza_una_temporada_inexistente_o_vacia(): void

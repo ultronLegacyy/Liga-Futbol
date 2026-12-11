@@ -18,7 +18,7 @@
 <div class="space-y-6">
     <div>
         <h2 class="text-xl font-bold text-white">Comunicados por correo</h2>
-        <p class="text-sm text-gray-400">Redacta un comunicado y elige a quién va: uno o varios roles y, si quieres, una categoría y uno o varios clubes. Solo lo reciben las cuentas activas con correo (HU-066).</p>
+        <p class="text-sm text-gray-400">Redacta un comunicado y elige a quién va: uno o varios roles y, si quieres, una categoría y uno o varios clubes. Solo lo reciben las cuentas activas con correo.</p>
     </div>
 
     @if (session('status'))

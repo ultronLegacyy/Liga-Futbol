@@ -75,7 +75,7 @@ class RecursoInconformidadService
         $requiereFianza = (bool) config('disciplina.requiere_comprobante_fianza', true);
         if ($requiereFianza && ! $comprobanteFianza instanceof UploadedFile) {
             throw ValidationException::withMessages([
-                'comprobante_fianza' => 'El comprobante de fianza es obligatorio para registrar la inconformidad ante la Comisión Disciplinaria.',
+                'comprobante_fianza' => 'El comprobante de fianza es obligatorio para registrar la inconformidad ante el Tribunal de Penas.',
             ]);
         }
 
@@ -84,7 +84,7 @@ class RecursoInconformidadService
 
         try {
             return $this->auditService->conMotivo(
-                'Registro de inconformidad de primera instancia ante la Comisión Disciplinaria (HU-048 / RF-10.5).',
+                'Registro de inconformidad de primera instancia ante el Tribunal de Penas.',
                 function () use (
                     $datos,
                     $clubApelanteId,
@@ -280,7 +280,7 @@ class RecursoInconformidadService
             usuario: $usuario,
             cargoPorDefecto: 'Tribunal de Penas',
             tipoEventoHistorial: 'resolucion_primera_instancia',
-            motivoAuditoria: "Resolución en primera instancia de la inconformidad {$recurso->folio} ({$datos['estado']}) (HU-048 CA2).",
+            motivoAuditoria: "Resolución en primera instancia de la inconformidad {$recurso->folio} ({$datos['estado']}).",
             relacionesFrescas: ['historialUnificado', 'resueltoPor'],
         );
     }
@@ -300,7 +300,7 @@ class RecursoInconformidadService
 
         try {
             return $this->auditService->conMotivo(
-                "Interposición de recurso de segunda instancia sobre {$inconformidadOriginal->folio} (HU-049 CA1).",
+                "Interposición de recurso de segunda instancia sobre {$inconformidadOriginal->folio}.",
                 function () use ($inconformidadOriginal, $datos, $evidenciaAdicional, $usuario, &$rutaEvidencia): RecursoInconformidad {
                     $origen = RecursoInconformidad::query()
                         ->with([
@@ -320,7 +320,7 @@ class RecursoInconformidadService
 
                     if ($origen->estado !== RecursoInconformidad::ESTADO_RECHAZADO) {
                         throw ValidationException::withMessages([
-                            'recurso' => 'Solo procede el recurso de segunda instancia cuando la Comisión Disciplinaria falló en contra del club (estado Rechazado).',
+                            'recurso' => 'Solo procede el recurso de segunda instancia cuando el Tribunal de Penas falló en contra del club (estado Rechazado).',
                         ]);
                     }
 
@@ -421,7 +421,7 @@ class RecursoInconformidadService
             usuario: $usuario,
             cargoPorDefecto: 'Presidente',
             tipoEventoHistorial: 'resolucion_segunda_instancia',
-            motivoAuditoria: "Resolución definitiva en segunda instancia del recurso {$recurso->folio} ({$datos['estado']}) (HU-049 CA2).",
+            motivoAuditoria: "Resolución definitiva en segunda instancia del recurso {$recurso->folio} ({$datos['estado']}).",
             relacionesFrescas: ['recursoOrigen', 'resueltoPor'],
         );
     }

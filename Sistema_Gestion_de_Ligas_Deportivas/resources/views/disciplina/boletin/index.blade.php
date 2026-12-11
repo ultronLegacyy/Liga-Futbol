@@ -7,13 +7,13 @@
     <div class="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div>
             <p class="text-sm font-semibold uppercase tracking-widest text-emerald-400">
-                Tribunal de Penas y Comisión Disciplinaria
+                Tribunal de Penas
             </p>
             <h1 class="mt-2 text-3xl font-bold text-white">
                 Boletín Oficial de Sancionados y Castigados
             </h1>
             <p class="mt-1 text-sm text-gray-400">
-                Publicación oficial de resoluciones firmes, cómputo de vigencia de castigos y registro de inhabilitaciones (HU-046 / RF-10.3, RNF-44).
+                Publicación oficial de resoluciones firmes, cómputo de vigencia de castigos y registro de inhabilitaciones.
             </p>
         </div>
         <div class="flex gap-3">
@@ -70,9 +70,9 @@
         </div>
 
         <div class="rounded-xl border border-emerald-800/60 bg-emerald-950/20 p-5 md:col-span-2">
-            <h2 class="text-sm font-bold text-emerald-200 uppercase tracking-wider mb-2">Garantía de Vigencia y Cómputo Automático (RNF-44)</h2>
+            <h2 class="text-sm font-bold text-emerald-200 uppercase tracking-wider mb-2">Garantía de Vigencia y Cómputo Automático</h2>
             <p class="text-xs text-gray-300 leading-relaxed">
-                El boletín contiene únicamente sanciones validadas oficialmente por la Comisión Disciplinaria y autorizadas para publicación. Conforme los partidos sancionados se disputan y se cierran en sus respectivas cédulas arbitrales, el sistema descuenta los partidos restantes de forma inalterable. Al completar la sanción, el registro se retira automáticamente del boletín activo.
+                El boletín contiene únicamente sanciones validadas oficialmente por el Tribunal de Penas y autorizadas para publicación. Conforme los partidos sancionados se disputan y se cierran en sus respectivas cédulas arbitrales, el sistema descuenta los partidos restantes de forma inalterable. Al completar la sanción, el registro se retira automáticamente del boletín activo.
             </p>
         </div>
     </div>
@@ -85,7 +85,7 @@
                     Sanciones Activas en el Boletín Oficial
                 </h2>
                 <p class="text-xs text-gray-400">
-                    Castigos en vigor que inhabilitan la participación de jugadores en encuentros oficiales (IU-05).
+                    Castigos en vigor que inhabilitan la participación de jugadores en encuentros oficiales.
                 </p>
             </div>
             <span class="rounded-full bg-red-900/80 border border-red-700 px-3 py-1 text-xs font-bold text-red-200">
@@ -103,7 +103,7 @@
                         <th class="px-4 py-3">Tipo Sanción</th>
                         <th class="px-4 py-3">Cómputo Partidos</th>
                         <th class="px-4 py-3">Vigencia / Término</th>
-                        <th class="px-4 py-3">Autorización (RNF-44)</th>
+                        <th class="px-4 py-3">Autorización</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-gray-700">
@@ -145,13 +145,13 @@
                             </td>
                             <td class="px-4 py-3 whitespace-nowrap">
                                 <span class="inline-flex rounded-full bg-gray-700 px-2.5 py-0.5 text-xs font-semibold text-gray-200">
-                                    {{ str_replace('_', ' ', $sancion->tipo_sancion) }}
+                                    {{ $sancion->tipoMostrado() }}
                                 </span>
                             </td>
                             <td class="px-4 py-3 whitespace-nowrap">
                                 @if ($sancion->partidos_suspendidos > 0)
                                     <div class="font-bold text-white">
-                                        Faltan {{ $sancion->partidosRestantes() }} {{ $sancion->partidosRestantes() === 1 ? 'partido' : 'partidos' }} ({{ $sancion->partidosRestantes() }} restantes)
+                                        {{ $sancion->partidosRestantes() === 1 ? 'Falta 1 partido' : 'Faltan '.$sancion->partidosRestantes().' partidos' }}
                                     </div>
                                     <div class="text-xs text-gray-400">
                                         ({{ $sancion->partidos_cumplidos }} de {{ $sancion->partidos_suspendidos }} cumplidos)
@@ -177,7 +177,7 @@
                                 @endif
                             </td>
                             <td class="px-4 py-3 text-xs text-gray-300">
-                                <div><strong class="text-emerald-400">{{ $sancion->autorizado_por_cargo ?? $sancion->autorizadoPor?->name ?? 'Comisión Disciplinaria' }}</strong></div>
+                                <div><strong class="text-emerald-400">{{ $sancion->autorizado_por_cargo ?? $sancion->autorizadoPor?->name ?? 'Tribunal de Penas' }}</strong></div>
                                 <div class="text-gray-400">
                                     {{ $sancion->autorizadoPor?->name ? $sancion->autorizadoPor->name . ' · ' : '' }}{{ $sancion->fecha_publicacion ? $sancion->fecha_publicacion->timezone(\App\Models\Sancion::ZONA_HORARIA)->format('d/m/Y H:i') : 'Publicación Oficial' }}
                                 </div>
@@ -201,7 +201,7 @@
             <div class="flex flex-wrap items-center justify-between gap-4 mb-4 border-b border-amber-800/40 pb-3">
                 <div>
                     <h2 id="pendientes-titulo" class="text-xl font-bold text-amber-200">
-                        Sanciones Vigentes Pendientes de Publicación Oficial (RNF-44)
+                        Sanciones Vigentes Pendientes de Publicación Oficial
                     </h2>
                     <p class="text-xs text-amber-300/80">
                         Sanciones dictaminadas que requieren autorización formal para figurar en el boletín oficial de castigados.
@@ -232,7 +232,7 @@
                                         @if ($pend->estaValidada())
                                             <input type="checkbox" name="sanciones_ids[]" value="{{ $pend->id }}" class="h-4 w-4 rounded border-gray-600 bg-gray-900 text-emerald-600 focus:ring-emerald-500">
                                         @else
-                                            <input type="checkbox" disabled title="Requiere validación previa de la Comisión (RNF-44)" class="h-4 w-4 rounded border-gray-700 bg-gray-800 opacity-50 cursor-not-allowed">
+                                            <input type="checkbox" disabled title="Requiere validación previa del Tribunal de Penas" class="h-4 w-4 rounded border-gray-700 bg-gray-800 opacity-50 cursor-not-allowed">
                                         @endif
                                     </td>
                                     <td class="px-4 py-3 font-mono text-emerald-400 text-xs font-bold">
@@ -251,13 +251,13 @@
                                     </td>
                                     <td class="px-4 py-3 text-xs">
                                         <span class="font-bold text-red-300">{{ $pend->articulo?->codigo ?? 'N/A' }}</span>
-                                        · {{ $pend->partidos_suspendidos }} partidos / {{ str_replace('_', ' ', $pend->tipo_sancion) }}
+                                        · {{ $pend->tipoMostrado() }}{{ $pend->tipo_sancion === App\Models\Sancion::TIPO_PARTIDOS ? ': '.$pend->partidos_suspendidos.' '.($pend->partidos_suspendidos === 1 ? 'partido' : 'partidos') : '' }}
                                     </td>
                                     <td class="px-4 py-3 text-xs">
                                         @if ($pend->estaValidada())
                                             <span class="text-emerald-400 font-semibold">Validada</span>
                                         @else
-                                            <span class="text-amber-400 font-semibold">Pendiente de validación (RNF-44)</span>
+                                            <span class="text-amber-400 font-semibold">Pendiente de validación</span>
                                         @endif
                                     </td>
                                 </tr>
@@ -269,7 +269,7 @@
                 <div class="pt-4 border-t border-gray-700">
                     <div>
                         <label for="motivo_publicacion" class="block text-xs font-semibold text-gray-300 mb-1">
-                            Motivo o Justificación de la Publicación Oficial * (RNF-30; el cargo autorizador se registra automáticamente según el rol de tu cuenta)
+                            Motivo o Justificación de la Publicación Oficial * (el cargo autorizador se registra automáticamente según el rol de tu cuenta)
                         </label>
                         <input type="text" id="motivo_publicacion" name="motivo" required value="{{ old('motivo') }}" placeholder="Ej. Publicación del boletín semanal de sanciones de la jornada" class="w-full rounded-lg border border-gray-600 bg-gray-900 px-3 py-2 text-sm text-white placeholder-gray-500 focus:border-amber-500 focus:outline-none">
                     </div>
@@ -279,7 +279,7 @@
                 <div class="flex flex-wrap items-center justify-between gap-3 pt-2">
                     @if (! $hayValidadas)
                         <span class="text-xs text-amber-300">
-                            Valide primero al menos una sanción desde su expediente correspondiente (RNF-44) para habilitar la publicación oficial.
+                            Valide primero al menos una sanción desde su expediente correspondiente para habilitar la publicación oficial.
                         </span>
                     @else
                         <span></span>

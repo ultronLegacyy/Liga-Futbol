@@ -114,7 +114,7 @@ class BloqueoSancionDeportivaTest extends TestCase
             $this->fail('Se esperaba ValidationException por sanción vigente.');
         } catch (ValidationException $e) {
             $error = $e->validator->errors()->first('jugador_id');
-            $this->assertStringContainsString('[IU-05]', $error);
+            $this->assertStringContainsString('sanción deportiva vigente', $error);
             $this->assertStringContainsString('inhabilitado por sanción deportiva vigente', $error);
             $this->assertStringContainsString($this->expediente->folio, $error);
             $this->assertStringContainsString($this->articulo->codigo, $error);
@@ -131,7 +131,7 @@ class BloqueoSancionDeportivaTest extends TestCase
         $response->assertStatus(422);
         $response->assertJsonValidationErrors(['jugador_id']);
         $mensajeJson = (string) $response->json('errors.jugador_id.0');
-        $this->assertStringContainsString('[IU-05]', $mensajeJson);
+        $this->assertStringContainsString('sanción deportiva vigente', $mensajeJson);
         $this->assertStringContainsString($this->expediente->folio, $mensajeJson);
     }
 
@@ -166,7 +166,7 @@ class BloqueoSancionDeportivaTest extends TestCase
 
         $response->assertStatus(422);
         $response->assertJsonValidationErrors(['jugador_id']);
-        $this->assertStringContainsString('[IU-05]', (string) $response->json('errors.jugador_id.0'));
+        $this->assertStringContainsString('sanción deportiva vigente', (string) $response->json('errors.jugador_id.0'));
     }
 
     /**
@@ -280,7 +280,7 @@ class BloqueoSancionDeportivaTest extends TestCase
             $this->partido->forceFill(['fecha_partido' => '2026-12-01']);
             $this->controlSancionesService->validarAlineacionJugador($jugador, $this->partido);
         } catch (ValidationException $e) {
-            $bloqueadoInicio = str_contains($e->validator->errors()->first('jugador_id'), '[IU-05]');
+            $bloqueadoInicio = str_contains($e->validator->errors()->first('jugador_id'), 'sanción deportiva vigente');
         }
         $this->assertTrue($bloqueadoInicio, 'El primer día de vigencia debe bloquear al jugador.');
 
@@ -369,7 +369,7 @@ class BloqueoSancionDeportivaTest extends TestCase
 
         $hallazgos = $this->validacionCedulaService->validar($this->cedula->fresh());
         $tieneHallazgoIu05 = collect($hallazgos)->contains(
-            fn (array $h): bool => $h['tipo'] === ValidacionCedulaService::SUSPENDIDO && str_contains($h['mensaje'], '[IU-05]')
+            fn (array $h): bool => $h['tipo'] === ValidacionCedulaService::SUSPENDIDO && str_contains($h['mensaje'], 'sanción deportiva vigente')
         );
         $this->assertTrue($tieneHallazgoIu05);
     }

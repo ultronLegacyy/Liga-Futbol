@@ -132,7 +132,7 @@
                 <h3 class="text-xs font-bold text-gray-400 uppercase tracking-wider">
                     Comprobador de Disponibilidad en Tiempo Real
                 </h3>
-                <span class="text-xs text-gray-400">Consulta preventiva antes de programar partidos (RF-05.2)</span>
+                <span class="text-xs text-gray-400">Consulta preventiva antes de programar partidos</span>
             </div>
 
             <form id="form-comprobar-disponibilidad" onsubmit="verificarDisponibilidad(event)" class="space-y-4">

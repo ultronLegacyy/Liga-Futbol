@@ -225,7 +225,7 @@ class ProgramacionAutomaticaYConflictosTest extends TestCase
         $this->assertSame(1, $resumen['sin_asignar']);
         $this->assertCount(1, $resumen['conflictos']);
         $this->assertSame('ARBITRO_OCUPADO', $resumen['conflictos'][0]['codigo_regla']);
-        $this->assertStringContainsString('HU-026', $resumen['conflictos'][0]['regla_origen']);
+        $this->assertStringContainsString('Un árbitro no puede dirigir dos partidos', $resumen['conflictos'][0]['regla_origen']);
 
         $partido1->refresh();
         $partido2->refresh();
@@ -555,7 +555,7 @@ class ProgramacionAutomaticaYConflictosTest extends TestCase
         $this->assertSame(1, $respuesta['sin_asignar']);
         $this->assertFalse($respuesta['completado']);
         $this->assertSame('CANCHA_SIN_CAPACIDAD', $respuesta['conflictos'][0]['codigo_regla']);
-        $this->assertStringContainsString('RF-07.2', $respuesta['conflictos'][0]['regla_origen']);
+        $this->assertStringContainsString('Límite de capacidad por cancha y día', $respuesta['conflictos'][0]['regla_origen']);
         $this->assertStringContainsString('tope', $respuesta['conflictos'][0]['causa']);
         $this->assertNotEmpty($respuesta['conflictos'][0]['sugerencia']);
 
@@ -574,7 +574,7 @@ class ProgramacionAutomaticaYConflictosTest extends TestCase
             ->get(route('jornadas.show', $jornada))
             ->assertOk()
             ->assertSee('Equipo 5 vs Equipo 6')
-            ->assertSee('RF-07.2');
+            ->assertSee('Límite de capacidad por cancha y día');
     }
 
     public function test_hu033_explica_sin_canchas_operativas_y_cancha_bloqueada(): void

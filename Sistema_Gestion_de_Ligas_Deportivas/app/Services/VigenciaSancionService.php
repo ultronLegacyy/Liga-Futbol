@@ -126,7 +126,7 @@ class VigenciaSancionService
 
             if ($bloqueada->estaValidada()) {
                 throw ValidationException::withMessages([
-                    'sancion' => 'RNF-44: Esta sanción ya fue validada formalmente y su validador registrado es inmutable.',
+                    'sancion' => 'Esta sanción ya fue validada formalmente y su validador registrado es inmutable.',
                 ]);
             }
 
@@ -180,13 +180,13 @@ class VigenciaSancionService
 
                 if (! $sancion->estaValidada()) {
                     throw ValidationException::withMessages([
-                        'sanciones_ids' => "RNF-44: La sanción #{$sancion->id} aún no ha sido validada formalmente por la Comisión Disciplinaria y no puede publicarse.",
+                        'sanciones_ids' => "La sanción #{$sancion->id} aún no ha sido validada formalmente por el Tribunal de Penas y no puede publicarse.",
                     ]);
                 }
 
                 if ($sancion->publicada_en_boletin) {
                     throw ValidationException::withMessages([
-                        'sanciones_ids' => "RNF-44: La sanción #{$sancion->id} ya se encuentra publicada en el boletín y su autorizador es inmutable.",
+                        'sanciones_ids' => "La sanción #{$sancion->id} ya se encuentra publicada en el boletín y su autorizador es inmutable.",
                     ]);
                 }
             }

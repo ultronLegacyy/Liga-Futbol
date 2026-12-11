@@ -64,6 +64,14 @@ class Sancion extends Model
 
     public const TIPO_AMONESTACION = 'amonestacion';
 
+    // Cómo se muestra cada tipo en las pantallas
+    public const TIPOS_MOSTRADOS = [
+        self::TIPO_PARTIDOS => 'Suspensión por partidos',
+        self::TIPO_TEMPORAL => 'Suspensión temporal',
+        self::TIPO_MULTA => 'Multa económica',
+        self::TIPO_AMONESTACION => 'Amonestación',
+    ];
+
     /** @var list<string> */
     public const TIPOS_PERMITIDOS = [
         self::TIPO_PARTIDOS,
@@ -269,5 +277,10 @@ class Sancion extends Model
     public function autorizadoPor(): BelongsTo
     {
         return $this->belongsTo(User::class, 'autorizado_por_usuario_id');
+    }
+
+    public function tipoMostrado(): string
+    {
+        return self::TIPOS_MOSTRADOS[$this->tipo_sancion] ?? str_replace('_', ' ', (string) $this->tipo_sancion);
     }
 }

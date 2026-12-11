@@ -13,9 +13,6 @@
         <div>
             <div class="flex items-center gap-2">
                 <h2 class="text-xl font-bold text-white">Generar Rol Regular de Enfrentamientos</h2>
-                <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-500/20 text-blue-400 border border-blue-500/30">
-                    HU-032 / RF-07.1
-                </span>
             </div>
             <p class="text-sm text-gray-400 mt-1">
                 {{ $grupo->nombre }} · {{ $grupo->categoria->nombre }} · {{ $grupo->temporada->nombre }}
