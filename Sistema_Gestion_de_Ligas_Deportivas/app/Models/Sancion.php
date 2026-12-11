@@ -173,10 +173,14 @@ class Sancion extends Model
             : Carbon::today(self::ZONA_HORARIA)->toDateString();
 
         return $query->where('estado', self::ESTADO_VIGENTE)
-            ->where(function (Builder $sub) use ($fecha): void {
-                $sub->where(function (Builder $q): void {
+            ->where(function (Builder $sub) use ($fecha, $fechaReferencia): void {
+                $sub->where(function (Builder $q) use ($fecha, $fechaReferencia): void {
                     $q->where('tipo_sancion', self::TIPO_PARTIDOS)
-                        ->whereColumn('partidos_cumplidos', '<', 'partidos_suspendidos');
+                        ->whereColumn('partidos_cumplidos', '<', 'partidos_suspendidos')
+                        // Un partido jugado antes del dictamen no cuenta para la sanción, igual que en aplicarDescuentoPartido()
+                        ->when($fechaReferencia !== null, fn (Builder $f) => $f->where(
+                            fn (Builder $inicio) => $inicio->whereNull('fecha_inicio')->orWhereDate('fecha_inicio', '<=', $fecha),
+                        ));
                 })
                     ->orWhere(function (Builder $q) use ($fecha): void {
                         $q->where('tipo_sancion', self::TIPO_TEMPORAL)

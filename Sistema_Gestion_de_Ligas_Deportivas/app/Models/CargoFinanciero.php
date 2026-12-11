@@ -41,7 +41,11 @@ class CargoFinanciero extends Model
         'Pendiente' => 'Pendiente',
         'Pagado' => 'Pagado',
         'Vencido' => 'Vencido',
+        'Cancelado' => 'Cancelado',
     ];
+
+    // Una multa revocada por un recurso (auditoría 07/12, M2): no se cobra ni cuenta en saldos ni reportes
+    public const ESTADO_CANCELADO = 'Cancelado';
 
     protected $table = 'cargos_financieros';
 
@@ -50,6 +54,7 @@ class CargoFinanciero extends Model
         'equipo_id',
         'persona_id',
         'temporada_id',
+        'sancion_id',
         'concepto',
         'monto',
         'vencimiento',
@@ -113,6 +118,10 @@ class CargoFinanciero extends Model
 
     public function centavosDeSaldo(): int
     {
+        if ($this->estado === self::ESTADO_CANCELADO) {
+            return 0;
+        }
+
         return max(0, self::aCentavos($this->monto) - $this->centavosPagados());
     }
 
@@ -143,7 +152,7 @@ class CargoFinanciero extends Model
         $tabla = $this->getTable();
 
         $vencidoConSaldo = function (Builder $consulta) use ($hoy, $tabla): void {
-            $consulta->where($tabla.'.estado', '!=', 'Pagado')
+            $consulta->whereNotIn($tabla.'.estado', ['Pagado', self::ESTADO_CANCELADO])
                 ->where($tabla.'.vencimiento', '<', $hoy)
                 ->whereRaw($tabla.'.monto > (select coalesce(sum(pagos.monto), 0) from pagos where pagos.cargo_id = '.$tabla.'.id)');
         };
@@ -152,6 +161,7 @@ class CargoFinanciero extends Model
             'Vencido' => $query->where(fn (Builder $consulta) => $consulta->where($tabla.'.estado', 'Vencido')->orWhere($vencidoConSaldo)),
             'Pendiente' => $query->where($tabla.'.estado', 'Pendiente')->whereNot($vencidoConSaldo),
             'Pagado' => $query->where($tabla.'.estado', 'Pagado'),
+            self::ESTADO_CANCELADO => $query->where($tabla.'.estado', self::ESTADO_CANCELADO),
             default => $query,
         };
     }

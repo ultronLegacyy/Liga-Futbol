@@ -67,6 +67,8 @@ class JugadorTransferenciaTest extends TestCase
         $this->assertSame($persona->id, $inscripcionDestino->persona_id);
         $this->assertSame($equipoDestino->id, $inscripcionDestino->equipo_id);
         $this->assertSame('Activo', $inscripcionDestino->estado_elegibilidad);
+        // Auditoría 07/12 (A3): el rol en la temporada destino, como lo deja el registro
+        $this->assertDatabaseHas('persona_roles', ['persona_id' => $persona->id, 'rol' => 'jugador', 'temporada_id' => $temporada->id]);
         $origenActualizado = $inscripcionOrigen->fresh();
         $this->assertSame('Baja', $origenActualizado->estado_elegibilidad);
         $this->assertSame('Transferencia a '.$clubDestino->nombre, $origenActualizado->motivo_baja);

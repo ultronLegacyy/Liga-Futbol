@@ -12,6 +12,7 @@ use App\Models\Jornada;
 use App\Models\LlaveLiguilla;
 use App\Models\Partido;
 use App\Models\PropuestaAscensoDescenso;
+use App\Models\RecursoInconformidad;
 use App\Models\Temporada;
 use App\Models\User;
 use App\Services\AvanceLiguillaService;
@@ -125,6 +126,26 @@ class CierreTemporadaTest extends TestCase
             ->assertDontSee('Emitir informe final y cerrar la temporada');
         $this->actingAs($this->presidente)->post(route('temporadas.cierre.store', $grupo->temporada))->assertSessionHasErrors('cierre');
         $this->assertSame('activa', $grupo->temporada->refresh()->estado);
+    }
+
+    // Auditoría 07/12 (M4): un recurso pendiente impide el cierre, porque con la temporada cerrada ya no se puede resolver
+    public function test_recurso_de_inconformidad_pendiente_no_se_cierra(): void
+    {
+        $this->guardarPropuesta();
+        $partido = Partido::query()->whereHas('jornada', fn ($jornada) => $jornada->where('grupo_id', $this->grupo->id))->firstOrFail();
+        RecursoInconformidad::query()->create([
+            'folio' => 'INC-2026-9990',
+            'partido_id' => $partido->id,
+            'club_apelante_id' => $partido->equipoLocal->club_id,
+            'instancia' => RecursoInconformidad::INSTANCIA_PRIMERA,
+            'motivo_impugnacion' => 'resultado',
+            'fundamentos' => 'El club impugna el resultado oficial capturado en la cédula del partido.',
+            'estado' => RecursoInconformidad::ESTADO_PENDIENTE,
+            'presentado_por_usuario_id' => $this->presidente->id,
+            'presentado_en' => now(),
+        ]);
+
+        $this->assertNoCierra('Hay 1 recurso(s) de inconformidad pendientes de resolver en la temporada.');
     }
 
     // Un partido pendiente, la fase regular incompleta o una liguilla sin campeón impiden el cierre

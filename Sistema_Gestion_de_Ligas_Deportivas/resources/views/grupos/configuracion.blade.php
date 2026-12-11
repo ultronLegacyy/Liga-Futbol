@@ -28,7 +28,7 @@
     <dl class="grid grid-cols-1 sm:grid-cols-3 gap-4 text-sm">
         <div class="bg-gray-900/50 border border-gray-700 rounded-lg p-4">
             <dt class="text-gray-400">Formato de competencia</dt>
-            <dd class="mt-1 text-white">{{ App\Models\Grupo::FORMATOS[$grupo->formato_competencia] ?? 'Sin configurar' }}</dd>
+            <dd class="mt-1 text-white">{{ App\Models\Grupo::FORMATOS[$grupo->formato_competencia ?? ''] ?? 'Sin configurar' }}</dd>
         </div>
         @foreach (App\Models\Grupo::CRITERIOS as $clave => $etiqueta)
             <div class="bg-gray-900/50 border border-gray-700 rounded-lg p-4">

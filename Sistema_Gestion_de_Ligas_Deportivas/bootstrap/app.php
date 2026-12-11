@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Middleware\CheckSessionTimeout;
+use App\Http\Middleware\CuentaActiva;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -27,7 +28,7 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
 
         // Aplicacion del middleware de control de inactividad de sesion al grupo de rutas web
-        $middleware->appendToGroup('web', CheckSessionTimeout::class);
+        $middleware->appendToGroup('web', [CuentaActiva::class, CheckSessionTimeout::class]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

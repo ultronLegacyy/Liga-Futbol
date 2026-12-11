@@ -290,6 +290,34 @@ class BloqueoSancionDeportivaTest extends TestCase
         $this->controlSancionesService->validarAlineacionJugador($jugador, $this->partido);
     }
 
+    // Auditoría 07/12 (M1): la suspensión por partidos no alcanza a un partido jugado antes del dictamen (cédula en papel transcrita después)
+    public function test_suspension_por_partidos_no_bloquea_un_partido_jugado_antes_del_dictamen(): void
+    {
+        $jugador = Jugador::where('equipo_id', $this->partido->equipo_local_id)
+            ->where('estado_elegibilidad', 'Activo')
+            ->firstOrFail();
+
+        Sancion::create([
+            'expediente_id' => $this->expediente->id,
+            'persona_id' => $jugador->persona_id,
+            'equipo_id' => $this->partido->equipo_local_id,
+            'articulo_id' => $this->articulo->id,
+            'tipo_sancion' => Sancion::TIPO_PARTIDOS,
+            'descripcion_sancion' => 'Suspensión de 2 partidos',
+            'partidos_suspendidos' => 2,
+            'partidos_cumplidos' => 0,
+            'fecha_inicio' => '2026-12-07',
+            'estado' => Sancion::ESTADO_VIGENTE,
+        ]);
+
+        $this->partido->forceFill(['fecha_partido' => '2026-12-05']);
+        $this->controlSancionesService->validarAlineacionJugador($jugador, $this->partido);
+
+        $this->expectException(ValidationException::class);
+        $this->partido->forceFill(['fecha_partido' => '2026-12-07']);
+        $this->controlSancionesService->validarAlineacionJugador($jugador, $this->partido);
+    }
+
     /**
      * RF-10.4: Jugador sin sanciones vigentes o con sanción cumplida se alinea exitosamente.
      */

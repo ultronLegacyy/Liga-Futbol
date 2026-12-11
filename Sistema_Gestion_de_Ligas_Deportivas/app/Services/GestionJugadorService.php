@@ -8,6 +8,7 @@ use App\Models\HistorialEstadoJugador;
 use App\Models\HistorialTransferenciaJugador;
 use App\Models\Jugador;
 use App\Models\Persona;
+use App\Models\PersonaRol;
 use App\Models\Temporada;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
@@ -133,6 +134,9 @@ class GestionJugadorService
             $numero = $dorsal ?? $anterior->dorsal;
             $this->exigirDorsalLibre($destino, $numero);
 
+            // Como el registro (RegistroJugadorService): Tesorería y el padrón buscan al jugador por su rol en la temporada
+            PersonaRol::query()->createOrFirst(['persona_id' => $anterior->persona_id, 'rol' => 'jugador', 'temporada_id' => $temporada->getKey()]);
+
             return $destino->jugadores()->create(['persona_id' => $anterior->persona_id, 'dorsal' => $numero, 'estado_elegibilidad' => 'Activo']);
         });
     }
@@ -212,6 +216,7 @@ class GestionJugadorService
                 HistorialEstadoJugador::registrar($origen, 'Activo', 'Baja', $motivoBaja, $usuario);
             }
 
+            PersonaRol::query()->createOrFirst(['persona_id' => $origen->persona_id, 'rol' => 'jugador', 'temporada_id' => $temporada->getKey()]);
             $jugadorDestino = $destino->jugadores()->create(['persona_id' => $origen->persona_id, 'dorsal' => $numero, 'estado_elegibilidad' => 'Activo']);
             $historial = HistorialTransferenciaJugador::query()->create([
                 'persona_id' => $origen->persona_id,

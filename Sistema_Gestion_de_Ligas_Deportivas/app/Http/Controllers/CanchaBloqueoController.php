@@ -13,6 +13,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 
 // Controlador para la gestion de disponibilidad y bloqueos de canchas (HU-024, RF-05.2)
@@ -87,10 +88,16 @@ class CanchaBloqueoController extends Controller
         $datos = $request->validated();
         $motivo = (string) $datos['motivo'];
 
-        $bloqueo = $this->auditService->conMotivo(
-            $motivo,
-            fn (): BloqueoCancha => $cancha->bloqueos()->create($datos)
-        );
+        $bloqueo = $this->auditService->conMotivo($motivo, function () use ($cancha, $datos): BloqueoCancha {
+            // La validación revisa el traslape fuera de la transacción; con la cancha bloqueada se revisa otra vez (auditoría 07/12, B4)
+            Cancha::query()->whereKey($cancha->id)->lockForUpdate()->firstOrFail();
+
+            if ($cancha->bloqueos()->where('fecha_inicio', '<', $datos['fecha_fin'])->where('fecha_fin', '>', $datos['fecha_inicio'])->exists()) {
+                throw ValidationException::withMessages(['fecha_inicio' => 'La cancha ya cuenta con un bloqueo registrado que se traslapa con el horario seleccionado.']);
+            }
+
+            return $cancha->bloqueos()->create($datos);
+        });
 
         if ($request->wantsJson()) {
             return response()->json([
