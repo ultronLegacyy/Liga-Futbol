@@ -3,9 +3,11 @@
 namespace Database\Seeders;
 
 use App\Models\AcuerdoAsamblea;
+use App\Models\AlineacionPartido;
 use App\Models\Arbitro;
 use App\Models\Asamblea;
 use App\Models\AsistenciaAsamblea;
+use App\Models\AudienciaDisciplinaria;
 use App\Models\Cancha;
 use App\Models\CargoFinanciero;
 use App\Models\CatalogoArticulo;
@@ -17,13 +19,18 @@ use App\Models\DirectivoClub;
 use App\Models\DocumentoPersona;
 use App\Models\Equipo;
 use App\Models\EventoPartido;
+use App\Models\ExpedienteArticulo;
 use App\Models\ExpedienteDisciplinario;
+use App\Models\ExpedienteEvidencia;
+use App\Models\ExpedienteInvolucrado;
 use App\Models\Grupo;
+use App\Models\HistorialRecursoInconformidad;
 use App\Models\Jornada;
 use App\Models\Jugador;
 use App\Models\Pago;
 use App\Models\Partido;
 use App\Models\Persona;
+use App\Models\RecursoInconformidad;
 use App\Models\ReglaTemporada;
 use App\Models\Sancion;
 use App\Models\Temporada;
@@ -110,8 +117,13 @@ class DemoVideoSeeder extends Seeder
     /** @var list<Arbitro> */
     private array $arbitros = [];
 
-    /** @var list<array{jugador: Jugador, partido: Partido}> */
+    /** @var list<array{jugador: Jugador, partido: Partido, cedula: CedulaArbitral}> */
     private array $rojas = [];
+
+    /** @var list<string> nombres de los expulsados, para que el boletín no parezca castigar dos veces a la misma persona */
+    private array $nombresExpulsados = [];
+
+    private ?string $firmaPng = null;
 
     private ?User $admin = null;
 
@@ -195,6 +207,30 @@ class DemoVideoSeeder extends Seeder
         $this->finanzas($temporada, $equiposActuales, $lunes);
         $this->asambleas($temporada, $clubes, $hoy);
         $this->temporadaAnterior($equiposActuales);
+        $this->rolesPersona([$temporada->id, (int) Temporada::query()->where('nombre', self::TEMPORADA_ANTERIOR)->value('id')]);
+    }
+
+    /**
+     * Los roles por temporada que guarda el registro normal (RegistroJugadorService): Tesorería busca ahí a quién cobrar.
+     *
+     * @param  list<int>  $temporadas
+     */
+    private function rolesPersona(array $temporadas): void
+    {
+        $ahora = now();
+        $filas = DB::table('jugadores_equipos')->join('equipos', 'equipos.id', '=', 'jugadores_equipos.equipo_id')
+            ->whereIn('equipos.temporada_id', $temporadas)->distinct()->get(['jugadores_equipos.persona_id', 'equipos.temporada_id'])
+            ->map(fn (object $fila): array => ['persona_id' => $fila->persona_id, 'rol' => 'jugador', 'temporada_id' => $fila->temporada_id])
+            ->all();
+        foreach ($this->arbitros as $arbitro) {
+            foreach ($temporadas as $temporadaId) {
+                $filas[] = ['persona_id' => $arbitro->persona_id, 'rol' => 'arbitro', 'temporada_id' => $temporadaId];
+            }
+        }
+
+        foreach (array_chunk($filas, 500) as $lote) {
+            DB::table('persona_roles')->insertOrIgnore(array_map(fn (array $fila): array => $fila + ['created_at' => $ahora, 'updated_at' => $ahora], $lote));
+        }
     }
 
     private function usuario(string $correo): ?User
@@ -419,9 +455,21 @@ class DemoVideoSeeder extends Seeder
         ]);
 
         $eventos = [];
+        $alineaciones = [];
+        $ahora = now();
         foreach ([[$local, $goles[0]], [$visitante, $goles[1]]] as [$equipo, $total]) {
-            $plantilla = Jugador::query()->where('equipo_id', $equipo->id)->orderBy('dorsal')->pluck('id')->all();
+            $dorsales = Jugador::query()->where('equipo_id', $equipo->id)->orderBy('dorsal')->pluck('dorsal', 'id')->all();
+            $plantilla = array_keys($dorsales);
             $ultimo = count($plantilla) - 1;
+            $amonestados = [];
+
+            // Asiste toda la plantilla; el dorsal más bajo es el capitán que firma la cédula
+            foreach ($plantilla as $orden => $jugadorId) {
+                $alineaciones[] = [
+                    'cedula_id' => $cedula->id, 'jugador_id' => $jugadorId, 'equipo_id' => $equipo->id, 'asistio' => true,
+                    'numero_camiseta' => $dorsales[$jugadorId], 'es_capitan' => $orden === 0, 'created_at' => $ahora, 'updated_at' => $ahora,
+                ];
+            }
 
             for ($gol = 0; $gol < $total; $gol++) {
                 // Los delanteros (dorsales 9 a 11) anotan más, para que el goleo tenga líderes
@@ -429,17 +477,57 @@ class DemoVideoSeeder extends Seeder
                 $eventos[] = ['jugador_id' => $anotador, 'tipo' => 'Gol', 'minuto' => mt_rand(3, 88)];
             }
             for ($tarjeta = 0, $amarillas = mt_rand(0, 3); $tarjeta < $amarillas; $tarjeta++) {
-                $eventos[] = ['jugador_id' => $plantilla[mt_rand(1, $ultimo)], 'tipo' => 'Amarilla', 'minuto' => mt_rand(10, 85)];
+                $amonestado = $plantilla[mt_rand(1, $ultimo)];
+                $minuto = mt_rand(10, 85);
+                // Una segunda amarilla sería expulsión: al repetido no se le anota otra
+                if (! in_array($amonestado, $amonestados, true)) {
+                    $amonestados[] = $amonestado;
+                    $eventos[] = ['jugador_id' => $amonestado, 'tipo' => 'Amarilla', 'minuto' => $minuto];
+                }
             }
             if (mt_rand(1, 10) === 1) {
-                $expulsado = $plantilla[mt_rand(1, 7)];
-                $eventos[] = ['jugador_id' => $expulsado, 'tipo' => 'Roja', 'minuto' => mt_rand(30, 89)];
-                $this->rojas[] = ['jugador' => Jugador::query()->findOrFail($expulsado), 'partido' => $partido];
+                $expulsado = Jugador::query()->with('persona:id,nombre,apellidos')->findOrFail($plantilla[mt_rand(1, 7)]);
+                $minuto = mt_rand(30, 89);
+                $nombre = $expulsado->persona->nombre.' '.$expulsado->persona->apellidos;
+                if (! in_array($nombre, $this->nombresExpulsados, true)) {
+                    $this->nombresExpulsados[] = $nombre;
+                    $eventos[] = ['jugador_id' => $expulsado->id, 'tipo' => 'Roja', 'minuto' => $minuto];
+                    $this->rojas[] = ['jugador' => $expulsado, 'partido' => $partido, 'cedula' => $cedula];
+                }
             }
         }
 
-        $ahora = now();
         EventoPartido::insert(array_map(fn (array $evento): array => $evento + ['cedula_id' => $cedula->id, 'created_at' => $ahora, 'updated_at' => $ahora], $eventos));
+        AlineacionPartido::insert($alineaciones);
+        $this->firmar($cedula);
+    }
+
+    // Firmas de los dos capitanes en el disco donde las guarda la cédula (HU-075); sin archivo, no cuentan
+    private function firmar(CedulaArbitral $cedula): void
+    {
+        $this->firmaPng ??= $this->dibujarFirma();
+        $rutas = [];
+        foreach (['local', 'visitante'] as $lado) {
+            $rutas['firma_capitan_'.$lado] = 'cedulas/'.$cedula->id.'/firma-'.$lado.'.png';
+            Storage::disk('local')->put($rutas['firma_capitan_'.$lado], $this->firmaPng);
+        }
+        $cedula->forceFill($rutas)->save();
+    }
+
+    private function dibujarFirma(): string
+    {
+        $imagen = imagecreatetruecolor(320, 110);
+        imagefill($imagen, 0, 0, (int) imagecolorallocate($imagen, 255, 255, 255));
+        $tinta = (int) imagecolorallocate($imagen, 20, 40, 110);
+        imagesetthickness($imagen, 3);
+        $puntos = [[20, 70], [45, 30], [60, 80], [85, 35], [100, 75], [130, 40], [150, 70], [185, 45], [210, 72], [250, 50], [300, 60]];
+        for ($i = 1; $i < count($puntos); $i++) {
+            imageline($imagen, $puntos[$i - 1][0], $puntos[$i - 1][1], $puntos[$i][0], $puntos[$i][1], $tinta);
+        }
+        ob_start();
+        imagepng($imagen);
+
+        return (string) ob_get_clean();
     }
 
     private function goles(): int
@@ -448,43 +536,78 @@ class DemoVideoSeeder extends Seeder
     }
 
     /**
-     * Expulsiones: las de la última semana quedan con el expediente abierto (para que el Tribunal resuelva en vivo);
-     * las anteriores, resueltas con la sanción publicada en el boletín, vigente o ya cumplida.
+     * Expulsiones como las deja la cédula al cerrarse (HU-044): expediente con el expulsado, los dos clubes y la tarjeta como evidencia.
+     * Las de la última semana quedan abiertas y sin tipificar, para que el Tribunal impute el artículo y resuelva en vivo;
+     * las de hace dos semanas, sancionadas y validadas pero pendientes de publicar; las anteriores, con audiencia y publicadas.
      */
     private function disciplina(CarbonImmutable $lunes): void
     {
         $tribunal = $this->usuario('tribunal@ligafutbol.com') ?? $this->admin;
-        $articulos = [
-            CatalogoArticulo::query()->firstOrCreate(['codigo' => 'ART-DEMO-12'], ['descripcion' => 'Juego brusco grave', 'castigo_base_partidos' => 2]),
-            CatalogoArticulo::query()->firstOrCreate(['codigo' => 'ART-DEMO-15'], ['descripcion' => 'Conducta violenta contra un rival', 'castigo_base_partidos' => 3]),
-            CatalogoArticulo::query()->firstOrCreate(['codigo' => 'ART-DEMO-18'], ['descripcion' => 'Insultos al árbitro', 'castigo_base_partidos' => 4]),
-        ];
+        (new CatalogoSancionesArticulosSeeder())->run();
+        $motivos = ['ART-12' => 'juego brusco grave', 'ART-15' => 'insultos al árbitro', 'ART-08' => 'conducta antideportiva'];
+        $articulos = CatalogoArticulo::query()->whereIn('codigo', array_keys($motivos))->get()->keyBy('codigo');
+        $resueltos = [];
+        $pendientesDePublicar = 0;
 
-        foreach ($this->rojas as $indice => ['jugador' => $jugador, 'partido' => $partido]) {
+        foreach ($this->rojas as $indice => ['jugador' => $jugador, 'partido' => $partido, 'cedula' => $cedula]) {
             $fecha = CarbonImmutable::parse($partido->fecha_partido);
-            $articulo = $articulos[$indice % count($articulos)];
+            $codigo = array_keys($motivos)[$indice % count($motivos)];
+            $articulo = $articulos[$codigo];
             $abierto = $fecha->greaterThanOrEqualTo($lunes->subDays(7));
+            $evento = EventoPartido::query()->where('cedula_id', $cedula->id)->where('jugador_id', $jugador->id)->where('tipo', 'Roja')->firstOrFail();
+            $nombre = $jugador->persona->nombre.' '.$jugador->persona->apellidos;
+            $equipo = $jugador->equipo_id === $partido->equipo_local_id ? $partido->local : $partido->visitante;
+            $hechos = "Tarjeta Roja directa al jugador {$nombre} ({$equipo?->nombre}) al minuto {$evento->minuto}";
 
             $expediente = ExpedienteDisciplinario::create([
                 'folio' => 'EXP-'.$fecha->format('Y').'-'.str_pad((string) ($indice + 1), 4, '0', STR_PAD_LEFT),
                 'partido_id' => $partido->id,
-                'cedula_id' => $partido->cedula()->value('id'),
-                'articulo_id' => $articulo->id,
-                'titulo' => 'Expulsión por '.mb_strtolower($articulo->descripcion),
-                'descripcion_hechos' => 'Tarjeta roja directa registrada en la cédula arbitral.',
+                'cedula_id' => $cedula->id,
+                'articulo_id' => $abierto ? null : $articulo->id,
+                'titulo' => 'Expulsión por '.$motivos[$codigo],
+                'descripcion_hechos' => $hechos,
                 'origen' => 'cedula_arbitral',
                 'estado' => $abierto ? ExpedienteDisciplinario::ESTADO_ABIERTO : ExpedienteDisciplinario::ESTADO_RESUELTO,
-                'fecha_apertura' => $fecha->addDay(),
+                'fecha_apertura' => $cedula->cerrada_en,
                 'generado_automaticamente' => true,
+            ]);
+            ExpedienteInvolucrado::create([
+                'expediente_id' => $expediente->id, 'persona_id' => $jugador->persona_id, 'equipo_id' => $jugador->equipo_id,
+                'tipo_involucrado' => 'jugador_expulsado', 'descripcion_participacion' => "Expulsión con tarjeta roja al minuto {$evento->minuto}",
+            ]);
+            $rival = $jugador->equipo_id === $partido->equipo_local_id
+                ? [$partido->equipo_visitante_id, 'club_visitante', 'visitante'] : [$partido->equipo_local_id, 'club_local', 'local'];
+            ExpedienteInvolucrado::create([
+                'expediente_id' => $expediente->id, 'persona_id' => null, 'equipo_id' => $rival[0],
+                'tipo_involucrado' => $rival[1], 'descripcion_participacion' => "Equipo participante en el encuentro como {$rival[2]}",
+            ]);
+            ExpedienteEvidencia::create([
+                'expediente_id' => $expediente->id, 'tipo_evidencia' => ExpedienteEvidencia::TIPO_TARJETA,
+                'descripcion' => $hechos, 'minuto' => $evento->minuto, 'evento_id' => $evento->id,
             ]);
 
             if ($abierto) {
                 continue;
             }
 
+            ExpedienteArticulo::create(['expediente_id' => $expediente->id, 'articulo_id' => $articulo->id, 'observaciones' => 'Imputado por el Tribunal de Penas al revisar la cédula arbitral']);
+            AudienciaDisciplinaria::create([
+                'expediente_id' => $expediente->id,
+                'fecha_audiencia' => $fecha->addDays(2)->setTime(17, 0),
+                'lugar_o_medio' => 'Sala de juntas de la Liga',
+                'comparecientes' => "{$nombre} (jugador) y el delegado de {$equipo?->nombre}",
+                'alegatos_defensa' => 'Reconoce la falta y pide que se tome en cuenta su conducta previa.',
+                'resolucion' => 'Se confirma lo asentado en la cédula arbitral.',
+                'registrado_por_usuario_id' => $tribunal?->id,
+            ]);
+
             $suspendidos = (int) $articulo->castigo_base_partidos;
             $cumplidos = min($suspendidos, intdiv((int) $fecha->diffInDays($lunes), 7));
-            Sancion::create([
+            // Dos vigentes de hace dos semanas quedan por publicar: suficientes para autorizar en vivo sin vaciar el boletín
+            $porPublicar = $fecha->greaterThanOrEqualTo($lunes->subDays(14)) && $cumplidos < $suspendidos && $pendientesDePublicar < 2;
+            $pendientesDePublicar += $porPublicar ? 1 : 0;
+            $resuelto = $fecha->addDays(3)->setTime(0, 30);
+            $sancion = Sancion::create([
                 'expediente_id' => $expediente->id,
                 'persona_id' => $jugador->persona_id,
                 'equipo_id' => $jugador->equipo_id,
@@ -496,14 +619,156 @@ class DemoVideoSeeder extends Seeder
                 'partidos_cumplidos' => $cumplidos,
                 'fecha_inicio' => $fecha->addDays(2)->toDateString(),
                 'estado' => $cumplidos >= $suspendidos ? Sancion::ESTADO_CUMPLIDA : Sancion::ESTADO_VIGENTE,
+                'publicada_en_boletin' => ! $porPublicar,
+                'validado_por_usuario_id' => $tribunal?->id,
+                'fecha_validacion' => $resuelto,
+                'autorizado_por_usuario_id' => $porPublicar ? null : $tribunal?->id,
+                'autorizado_por_cargo' => $porPublicar ? null : 'Tribunal de Penas',
+                'fecha_publicacion' => $porPublicar ? null : $resuelto,
+            ]);
+
+            if (! $porPublicar) {
+                $resueltos[] = ['expediente' => $expediente, 'sancion' => $sancion, 'equipo' => $equipo, 'nombre' => $nombre, 'fecha' => $resuelto];
+            }
+        }
+
+        $this->otrasSanciones($resueltos, $tribunal);
+        $this->inconformidades($resueltos, $tribunal);
+    }
+
+    /**
+     * Una multa al club con su cargo en Tesorería y una amonestación, para que no todo sea suspensión por partidos.
+     *
+     * @param  list<array{expediente: ExpedienteDisciplinario, sancion: Sancion, equipo: ?Equipo, nombre: string, fecha: CarbonImmutable}>  $resueltos
+     */
+    private function otrasSanciones(array $resueltos, ?User $tribunal): void
+    {
+        foreach (array_slice($resueltos, 0, 2) as $orden => ['expediente' => $expediente, 'equipo' => $equipo, 'fecha' => $fecha]) {
+            $multa = $orden === 0;
+            Sancion::create([
+                'expediente_id' => $expediente->id,
+                'persona_id' => null,
+                'equipo_id' => $equipo?->id,
+                'articulo_id' => $expediente->articulo_id,
+                'tipo_sancion' => $multa ? Sancion::TIPO_MULTA : Sancion::TIPO_AMONESTACION,
+                'descripcion_sancion' => $multa ? 'Multa al club por la conducta de su jugador' : 'Amonestación escrita al club',
+                'motivo_resolucion' => $multa ? 'El club responde por la conducta de sus jugadores en la cancha.' : 'Primera falta del club en la temporada.',
+                'partidos_suspendidos' => 0,
+                'partidos_cumplidos' => 0,
+                'monto_multa' => $multa ? 500 : null,
+                'fecha_inicio' => $fecha->toDateString(),
+                'estado' => Sancion::ESTADO_VIGENTE,
                 'publicada_en_boletin' => true,
                 'validado_por_usuario_id' => $tribunal?->id,
-                'fecha_validacion' => $fecha->addDays(2),
+                'fecha_validacion' => $fecha,
                 'autorizado_por_usuario_id' => $tribunal?->id,
                 'autorizado_por_cargo' => 'Tribunal de Penas',
-                'fecha_publicacion' => $fecha->addDays(2),
+                'fecha_publicacion' => $fecha,
             ]);
+
+            if ($multa && $equipo !== null) {
+                CargoFinanciero::create([
+                    'club_id' => $equipo->club_id, 'equipo_id' => $equipo->id, 'persona_id' => null,
+                    'temporada_id' => $equipo->temporada_id, 'concepto' => 'Multa', 'monto' => 500,
+                    'vencimiento' => $fecha->addDays(15)->toDateString(), 'estado' => 'Pendiente',
+                ]);
+            }
         }
+    }
+
+    /**
+     * Inconformidades de los clubes (HU-048, HU-049): una pendiente, una admitida que revoca la sanción y una rechazada
+     * que el club apeló en segunda instancia. Con evidencia y comprobante de fianza, como las pide el formulario.
+     *
+     * @param  list<array{expediente: ExpedienteDisciplinario, sancion: Sancion, equipo: ?Equipo, nombre: string, fecha: CarbonImmutable}>  $resueltos
+     */
+    private function inconformidades(array $resueltos, ?User $tribunal): void
+    {
+        $delegado = $this->usuario('delegado.club@ligafutbol.com') ?? $this->admin;
+        $casos = [
+            [RecursoInconformidad::ESTADO_PENDIENTE, 'El jugador no insultó al árbitro: el video del partido muestra que la expresión iba dirigida a su compañero.', null],
+            [RecursoInconformidad::ESTADO_ADMITIDO, 'Hubo confusión de dorsales: el expulsado no participó en la jugada, según el video y dos testigos.', 'Se acredita la confusión de dorsales con el video del club; se revoca la sanción.'],
+            [RecursoInconformidad::ESTADO_RECHAZADO, 'La sanción es excesiva para una falta sin consecuencias para el rival.', 'La falta está asentada en la cédula y el castigo es el base del artículo; se confirma la sanción.'],
+        ];
+        Storage::disk('local')->put('inconformidades/evidencias/demostracion.pdf', "%PDF-1.4
+% Evidencia de demostración
+%%EOF
+");
+        Storage::disk('local')->put('inconformidades/fianzas/demostracion.png', (string) base64_decode(self::PNG_DOCUMENTO, true));
+
+        foreach (array_slice(array_reverse($resueltos), 0, count($casos)) as $orden => ['expediente' => $expediente, 'sancion' => $sancion, 'equipo' => $equipo, 'fecha' => $fecha]) {
+            [$estado, $fundamentos, $resolucion] = $casos[$orden];
+            $presentado = $fecha->addDay();
+            $resuelto = $presentado->addDays(2);
+            $recurso = RecursoInconformidad::create([
+                'folio' => sprintf('INC-%s-%04d', $presentado->format('Y'), $orden + 1),
+                'sancion_id' => $sancion->id, 'partido_id' => $expediente->partido_id, 'expediente_id' => $expediente->id,
+                'club_apelante_id' => $equipo?->club_id, 'instancia' => RecursoInconformidad::INSTANCIA_PRIMERA,
+                'motivo_impugnacion' => 'sancion', 'fundamentos' => $fundamentos,
+                'evidencia_pdf' => 'inconformidades/evidencias/demostracion.pdf', 'comprobante_fianza' => 'inconformidades/fianzas/demostracion.png',
+                'monto_fianza' => 1500, 'referencia_fianza' => 'DEP-'.str_pad((string) ($orden + 1), 6, '0', STR_PAD_LEFT),
+                'estado' => $estado, 'presentado_por_usuario_id' => $delegado?->id, 'presentado_en' => $presentado,
+                'resolucion' => $resolucion, 'resuelto_por_usuario_id' => $resolucion ? $tribunal?->id : null,
+                'resuelto_por_cargo' => $resolucion ? 'Tribunal de Penas' : null, 'resuelto_en' => $resolucion ? $resuelto : null,
+            ]);
+            $this->historial(
+                $recurso,
+                $recurso,
+                'presentacion_primera_instancia',
+                null,
+                RecursoInconformidad::ESTADO_PENDIENTE,
+                'Inconformidad registrada en primera instancia (Sanción disciplinaria dictaminada).',
+                $delegado,
+                'Delegado del Club',
+                $presentado
+            );
+
+            if ($resolucion === null) {
+                continue;
+            }
+
+            $detalle = $resolucion;
+            if ($estado === RecursoInconformidad::ESTADO_ADMITIDO) {
+                $sancion->forceFill(['estado' => Sancion::ESTADO_CANCELADA, 'publicada_en_boletin' => false])->save();
+                $detalle .= "
+
+[Efecto disciplinario] Sanción #{$sancion->id} cancelada y retirada del boletín oficial.";
+            }
+            $this->historial($recurso, $recurso, 'resolucion_primera_instancia', RecursoInconformidad::ESTADO_PENDIENTE, $estado, $detalle, $tribunal, 'Tribunal de Penas', $resuelto);
+
+            if ($estado === RecursoInconformidad::ESTADO_RECHAZADO) {
+                $apelada = $resuelto->addDay();
+                $segunda = RecursoInconformidad::create([
+                    'folio' => sprintf('INC-%s-%04d', $apelada->format('Y'), count($casos) + 1),
+                    'sancion_id' => $sancion->id, 'partido_id' => $expediente->partido_id, 'expediente_id' => $expediente->id,
+                    'club_apelante_id' => $equipo?->club_id, 'instancia' => RecursoInconformidad::INSTANCIA_SEGUNDA, 'recurso_origen_id' => $recurso->id,
+                    'motivo_impugnacion' => RecursoInconformidad::MOTIVO_SEGUNDA_INSTANCIA,
+                    'fundamentos' => 'El Tribunal no valoró el video que presentamos; pedimos que la instancia superior revise el fallo.',
+                    'evidencia_pdf' => 'inconformidades/evidencias/demostracion.pdf',
+                    'estado' => RecursoInconformidad::ESTADO_PENDIENTE, 'presentado_por_usuario_id' => $delegado?->id, 'presentado_en' => $apelada,
+                ]);
+                $this->historial(
+                    $segunda,
+                    $recurso,
+                    'presentacion_segunda_instancia',
+                    null,
+                    RecursoInconformidad::ESTADO_PENDIENTE,
+                    'Recurso de segunda instancia presentado ante la instancia superior.',
+                    $delegado,
+                    'Delegado del Club',
+                    $apelada
+                );
+            }
+        }
+    }
+
+    private function historial(RecursoInconformidad $recurso, RecursoInconformidad $original, string $evento, ?string $antes, string $despues, string $detalle, ?User $usuario, string $rol, CarbonImmutable $cuando): void
+    {
+        HistorialRecursoInconformidad::query()->create([
+            'recurso_id' => $recurso->id, 'recurso_original_id' => $original->id, 'instancia' => $recurso->instancia,
+            'tipo_evento' => $evento, 'estado_anterior' => $antes, 'estado_nuevo' => $despues, 'detalle' => $detalle,
+            'usuario_id' => $usuario?->id, 'rol_usuario' => $rol, 'created_at' => $cuando,
+        ]);
     }
 
     /**
