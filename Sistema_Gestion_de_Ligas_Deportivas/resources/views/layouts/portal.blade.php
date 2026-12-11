@@ -37,7 +37,7 @@
                más de 10:1 sobre el fondo claro y el blanco más de 5:1 sobre el azul de la portada y del pie. */
             --foco: var(--navy);
             --foco-halo: 0 0 0 6px #fff;
-            --sombra: 0 12px 32px -14px rgba(11, 26, 92, .22);
+            --sombra: 0 18px 40px -24px rgba(11, 26, 92, .42);
             --display: "Barlow Condensed", "Roboto Condensed", "sans-serif-condensed", "Arial Narrow", "Helvetica Neue Condensed", Impact, sans-serif;
         }
 
@@ -46,7 +46,8 @@
         body {
             margin: 0;
             min-width: 320px;
-            background: var(--fondo);
+            /* Fondo con un resplandor azul arriba, para que las secciones no se vean vacías */
+            background: radial-gradient(60rem 30rem at 85% 0, #dbe6ff, rgba(219, 230, 255, 0)), var(--fondo);
             color: var(--texto);
             font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
             font-size: 1rem;
@@ -406,8 +407,8 @@
         .chips a:hover, .chips a[aria-current="page"] { background: var(--lima); color: var(--tinta); border-color: var(--lima); }
 
         .tarjeta {
-            border: 1px solid var(--borde);
-            border-radius: 1.5rem;
+            border: 1px solid rgba(225, 230, 242, .7);
+            border-radius: 1.625rem;
             background: var(--tarjeta);
             box-shadow: var(--sombra);
             overflow: hidden;

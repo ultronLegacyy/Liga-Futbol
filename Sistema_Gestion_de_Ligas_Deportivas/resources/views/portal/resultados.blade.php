@@ -7,27 +7,34 @@
 @section('estilos')
     .periodo { margin: 0; font-size: 1.0625rem; font-weight: 600; color: var(--blanco) !important; }
     .grupos { margin-top: 1.25rem; }
-    
 
     .seccion-titulo span { display: inline-block; padding-bottom: .375rem; border-bottom: 4px solid var(--acento); }
 
-    .tabla-envoltura { overflow-x: auto; }
 
-    table.posiciones { width: 100%; border-collapse: collapse; font-size: .9375rem; }
-    .posiciones caption { padding: .875rem 1rem; text-align: left; color: var(--texto-secundario); font-size: .875rem; }
-    .posiciones th, .posiciones td { padding: .625rem .5rem; border-top: 1px solid var(--borde); text-align: right; white-space: nowrap; }
+    /* Tabla en renglones separados, como tarjetas: más fácil de seguir en el celular */
+    .tabla-envoltura { overflow-x: auto; padding: .375rem .625rem .625rem; }
+    table.posiciones { width: 100%; border-collapse: separate; border-spacing: 0 .375rem; font-size: .9375rem; }
+    .posiciones caption { padding: .625rem .5rem .25rem; text-align: left; color: var(--texto-secundario); font-size: .875rem; }
+    .posiciones th, .posiciones td { padding: .625rem .5rem; text-align: right; white-space: nowrap; }
+    .posiciones tbody td { background: #f6f8fe; }
+    .posiciones tbody td:first-child { border-radius: 1rem 0 0 1rem; }
+    .posiciones tbody td:last-child { border-radius: 0 1rem 1rem 0; }
+    .posiciones .equipo-celda { display: inline-flex; align-items: center; gap: .625rem; }
+    .posiciones .escudo-svg { flex: none; }
     .posiciones th { color: var(--texto-secundario); font-size: .75rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
     .posiciones th:nth-child(2), .posiciones td:nth-child(2) { text-align: left; white-space: normal; }
     .posiciones .pos { font-family: var(--display); font-weight: 800; font-size: 1.375rem; text-align: center; width: 2.75rem; }
-    .posiciones .pts { font-family: var(--display); font-weight: 800; font-size: 1.375rem; color: var(--royal-oscuro); }
-    .posiciones tbody tr:first-child { background: #f7fde0; }
-    .posiciones tbody tr:first-child .pos { color: var(--tinta); }
+    .posiciones .pts { font-family: var(--display); font-weight: 800; font-size: 1.625rem; color: var(--royal); }
+    .posiciones tbody tr:first-child td { background: #eaf1ff; }
+    .posiciones tbody tr:first-child .pos span { display: inline-grid; place-items: center; width: 2rem; height: 2rem; border-radius: .625rem; background: #ffb020; color: var(--tinta); }
     .posiciones .equipo { font-weight: 700; }
     .solo-ancho { display: none; }
 
     .resultados { display: grid; gap: .75rem; margin: 0; padding: 0; list-style: none; }
 
     .resultado {
+        border: 0;
+        border-radius: 1.5rem;
         display: grid;
         grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
         align-items: center;
@@ -37,7 +44,19 @@
 
     .resultado .equipo { font-weight: 700; line-height: 1.3; overflow-wrap: anywhere; }
     .resultado .visitante { text-align: right; }
-    .resultado .marcador { font-family: var(--display); font-weight: 800; font-size: 2rem; line-height: 1; white-space: nowrap; text-align: center; }
+    .resultado .marcador { padding: .25rem .875rem; border-radius: 1rem; background: var(--suave); font-family: var(--display); font-style: italic; font-weight: 800; font-size: 2rem; line-height: 1; white-space: nowrap; text-align: center; color: var(--navy); }
+    .resultado .lado { display: inline-flex; align-items: center; gap: .5rem; }
+    .resultado .visitante.lado { justify-content: flex-end; }
+    .resultado .escudo-svg { flex: none; }
+    /* En el celular el escudo va arriba del nombre, para que el nombre tenga todo el ancho de su columna */
+    @media (max-width: 39.99rem) {
+        .resultado .lado { flex-direction: column; align-items: flex-start; gap: .25rem; }
+        .resultado .visitante.lado { flex-direction: column-reverse; align-items: flex-end; }
+        /* Menos relleno y un marcador más chico dejan ancho a los nombres: ninguno se parte a media palabra */
+        .resultado { padding: .875rem .75rem; gap: .5rem; }
+        .resultado .marcador { font-size: 1.5rem; padding: .25rem .5rem; }
+        .resultado .equipo { font-size: .9375rem; }
+    }
     .resultado .gana { color: var(--marino); }
     .resultado .datos { grid-column: 1 / -1; margin: 0; color: var(--texto-secundario); font-size: .875rem; }
 
@@ -45,7 +64,13 @@
     .lista { margin: 0; padding: 0; list-style: none; }
     .lista li { display: grid; grid-template-columns: 2rem minmax(0, 1fr) auto; align-items: center; gap: .75rem; padding: .75rem 1rem; border-top: 1px solid var(--borde); }
     .lista li:first-child { border-top: 0; }
-    .lista .n { font-family: var(--display); font-weight: 800; font-size: 1.25rem; color: var(--texto-secundario); }
+    .lista .n { display: inline-grid; place-items: center; width: 2rem; height: 2rem; border-radius: .625rem; background: var(--suave); font-family: var(--display); font-weight: 800; font-size: 1.125rem; color: var(--texto-secundario); }
+    .lista li:first-child .n { background: var(--royal); color: #fff; }
+    .lideres .tarjeta { border: 0; border-radius: 1.5rem; }
+    /* El líder de goleo destaca con el azul del portal */
+    .lideres .goleo li:first-child { margin: .25rem .625rem .5rem; border-radius: 1.125rem; background: linear-gradient(140deg, var(--royal), var(--navy)); color: #fff; }
+    .lideres .goleo li:first-child .quien span { color: #cfe0ff; }
+    .lideres .goleo li:first-child .n { background: var(--lima); color: var(--navy); }
     .lista .quien b { display: block; }
     .lista .quien span { color: var(--texto-secundario); font-size: .875rem; }
     .lista .total { font-family: var(--display); font-weight: 800; font-size: 1.625rem; }
@@ -118,8 +143,8 @@
                     <tbody>
                         @foreach ($tabla as $fila)
                             <tr>
-                                <td class="pos">{{ $fila->posicion }}</td>
-                                <td class="equipo">{{ $fila->equipo?->nombre }}</td>
+                                <td class="pos"><span>{{ $fila->posicion }}</span></td>
+                                <td class="equipo"><span class="equipo-celda"><x-portal.escudo :nombre="$fila->equipo?->nombre" :tamano="30" />{{ $fila->equipo?->nombre }}</span></td>
                                 <td>{{ $fila->pj }}</td>
                                 <td class="solo-ancho">{{ $fila->pg }}</td>
                                 <td class="solo-ancho">{{ $fila->pe }}</td>
@@ -147,9 +172,9 @@
                             $golesVisitante = (int) $partido->cedula?->goles_visitante;
                         @endphp
                         <li class="resultado tarjeta">
-                            <span class="equipo {{ $golesLocal > $golesVisitante ? 'gana' : '' }}">{{ $partido->local?->nombre }}</span>
+                            <span class="equipo lado {{ $golesLocal > $golesVisitante ? 'gana' : '' }}"><x-portal.escudo :nombre="$partido->local?->nombre" :tamano="30" />{{ $partido->local?->nombre }}</span>
                             <span class="marcador"><span aria-hidden="true">{{ $golesLocal }} – {{ $golesVisitante }}</span><span class="saltar">{{ $golesLocal }} a {{ $golesVisitante }}</span></span>
-                            <span class="equipo visitante {{ $golesVisitante > $golesLocal ? 'gana' : '' }}">{{ $partido->visitante?->nombre }}</span>
+                            <span class="equipo visitante lado {{ $golesVisitante > $golesLocal ? 'gana' : '' }}">{{ $partido->visitante?->nombre }}<x-portal.escudo :nombre="$partido->visitante?->nombre" :tamano="30" /></span>
                             <p class="datos">
                                 Jornada {{ $partido->jornada?->numero_jornada }}@if ($partido->fecha_partido) · <time datetime="{{ $partido->fecha_partido->toDateString() }}">{{ $partido->fecha_partido->format('d/m/Y') }}</time>@endif
                                 @if ($partido->cancha) · {{ $partido->cancha->nombre }}@endif
@@ -168,7 +193,7 @@
                     @if ($estadisticas['goleo']->isEmpty())
                         <p class="vacio" style="margin: 0 1rem 1rem;">Aún no hay goles registrados.</p>
                     @else
-                        <ol class="lista">
+                        <ol class="lista goleo">
                             @foreach ($estadisticas['goleo'] as $fila)
                                 <li>
                                     <span class="n">{{ $loop->iteration }}</span>

@@ -285,6 +285,108 @@
                 transition: none !important;
             }
         }
+        /*
+         * Estilo del portal público (azul marino, eléctrico y celeste): fondo de cancha en degradado azul, tarjeta
+         * blanca y botón azul. Va al final para ganar a las reglas de arriba sin cambiar el formulario.
+         */
+        :root {
+            --fondo: #082a86;
+            --tarjeta: #ffffff;
+            --verde: #1f5eff;
+            --verde-hover: #1650d8;
+            --verde-claro: #1650d8;
+            --borde: #e1e6f2;
+            --texto: #0d1220;
+            --texto-secundario: #4b5568;
+        }
+
+        body {
+            position: relative;
+            overflow-x: hidden;
+            font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+            color: #fff;
+            background: radial-gradient(60rem 30rem at 80% 10%, #3b7bff, rgba(31, 94, 255, 0)), linear-gradient(160deg, #1f5eff 0%, #0b33a8 55%, #061f66 100%);
+        }
+
+        /* Líneas de cancha de fondo, decorativas */
+        body::before {
+            content: "";
+            position: fixed;
+            inset: 6vh 6vw;
+            border: 3px solid rgba(255, 255, 255, .1);
+            border-radius: 12px;
+            background:
+                radial-gradient(circle at 50% 50%, transparent 0 88px, rgba(255, 255, 255, .1) 89px 92px, transparent 93px),
+                linear-gradient(90deg, transparent calc(50% - 1.5px), rgba(255, 255, 255, .1) calc(50% - 1.5px) calc(50% + 1.5px), transparent calc(50% + 1.5px));
+            pointer-events: none;
+        }
+
+        .login-wrapper { position: relative; max-width: 420px; }
+
+        .brand-mark {
+            width: 64px;
+            height: 64px;
+            border: 0;
+            border-radius: 20px;
+            background: rgba(255, 255, 255, .14);
+        }
+
+        .brand-mark svg { width: 40px; height: 40px; }
+
+        .brand h1 {
+            color: #fff;
+            font-family: "Barlow Condensed", "Roboto Condensed", "Arial Narrow", Impact, sans-serif;
+            font-size: 34px;
+            font-style: italic;
+            font-weight: 800;
+            letter-spacing: 0;
+            line-height: 1;
+            text-transform: uppercase;
+        }
+
+        .brand p { color: #cfe0ff; }
+
+        .login-card {
+            border: 0;
+            border-radius: 28px;
+            color: var(--texto);
+            box-shadow: 0 30px 60px -28px rgba(0, 0, 0, .55);
+        }
+
+        .section-heading h2 { color: #082a86; font-size: 22px; font-weight: 800; }
+
+        .form-label { color: var(--texto); }
+
+        .form-control {
+            min-height: 50px;
+            border: 1px solid #dfe5f3;
+            border-radius: 14px;
+            color: var(--texto);
+            background: #f3f6fd;
+        }
+
+        .form-control::placeholder { color: #6b7385; }
+
+        .form-control:focus { border-color: #1f5eff; background: #fff; box-shadow: 0 0 0 4px rgba(31, 94, 255, .18); }
+
+        .toggle-password, .enlace-olvide { color: #1650d8; }
+
+        .remember { color: var(--texto-secundario); }
+
+        .btn-submit {
+            min-height: 52px;
+            border-radius: 16px;
+            color: #fff;
+            background: linear-gradient(150deg, #1f5eff, #082a86);
+            box-shadow: 0 18px 30px -18px rgba(8, 42, 134, .9);
+        }
+
+        .btn-submit:hover { background: linear-gradient(150deg, #2a63f0, #0b33a8); }
+
+        .alert-status { color: #0b6b47; border-color: #b6e6cf; background: #e3f6ee; }
+        .alert-danger { color: #a3140b; border-color: #f5c2bd; background: #fde4e2; }
+
+        .footer, .footer span { color: #cfe0ff; }
     </style>
 </head>
 
@@ -292,7 +394,7 @@
     <main class="login-wrapper">
 
         <header class="brand">
-            <div class="brand-mark" aria-hidden="true">L</div>
+            <div class="brand-mark" aria-hidden="true"><svg viewBox="0 0 40 40"><path d="M6 30 L20 8 L26 8 L14 30Z" fill="#fff"/><path d="M16 32 L28 14 L34 14 L24 32Z" fill="#7cc6ff"/></svg></div>
 
             <h1>Liga Municipal de Fútbol</h1>
 
