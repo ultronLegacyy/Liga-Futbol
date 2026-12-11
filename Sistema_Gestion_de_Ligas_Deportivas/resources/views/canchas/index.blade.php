@@ -32,11 +32,7 @@
             @foreach ($canchas as $cancha)
                 <li class="overflow-hidden rounded-2xl border border-gray-700 bg-gray-900 shadow-lg">
                     <div class="relative">
-                        @if ($cancha->fotoUrl())
-                            <img src="{{ $cancha->fotoUrl() }}" alt="Foto de {{ $cancha->nombre }}" class="block h-40 w-full object-cover" loading="lazy">
-                        @else
-                            <x-panel.cancha-ilustracion :nombre="$cancha->nombre" class="block h-40 w-full" />
-                        @endif
+                        <x-panel.cancha-ilustracion :nombre="$cancha->nombre" class="block h-40 w-full" />
                         <span class="absolute left-3 top-3 rounded-full px-3 py-1 text-xs font-bold {{ $cancha->estado === 'Disponible' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800' }}">{{ $cancha->estado }}</span>
                     </div>
                     <div class="space-y-3 p-4">

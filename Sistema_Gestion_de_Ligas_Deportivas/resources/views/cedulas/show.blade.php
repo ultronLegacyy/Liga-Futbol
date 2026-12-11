@@ -58,14 +58,15 @@
                 <section aria-label="Plantilla de {{ $equipoNombre }}">
                     <h4 class="font-semibold text-gray-200 mb-2">{{ $equipoNombre }}</h4>
                     @if ($jugadores->isNotEmpty())
-                        {{-- Formación probable: los primeros 11 de la plantilla en la cancha, el resto en la banca --}}
+                        {{-- Ilustración: los primeros 11 de la plantilla en la cancha; no es la alineación real --}}
                         @php
                             $formacion = $jugadores->values()->map(fn ($jugador, $i) => (object) [
-                                'jugador' => $jugador, 'jugador_id' => $jugador->id, 'numero_camiseta' => $jugador->dorsal ?? $i + 1,
+                                'jugador' => $jugador, 'jugador_id' => $jugador->id, 'numero_camiseta' => $jugador->dorsal,
                                 'asistio' => $i < 11, 'es_capitan' => false,
                             ]);
                         @endphp
-                        <x-panel.cancha-alineacion class="mb-4" :equipo="$equipoNombre" :filas="$formacion" :color="$loop->first ? '#c81e3a' : '#1f5eff'" />
+                        <x-panel.cancha-alineacion class="mb-2" :equipo="$equipoNombre" :filas="$formacion" :color="$loop->first ? '#c81e3a' : '#1f5eff'" />
+                        <p class="mb-4 text-xs text-gray-400">Ilustrativa: muestra la plantilla en la cancha. La alineación real la marca el árbitro al abrir la cédula.</p>
                     @endif
                     @if ($jugadores->isEmpty())
                         <p class="text-sm text-gray-400">El equipo no tiene jugadores en su plantilla.</p>

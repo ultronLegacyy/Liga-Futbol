@@ -203,11 +203,12 @@
     </script>
 
     <script>
-        // Rediseño del panel: detalles de las tablas (monograma de color junto a equipos, clubes, personas y canchas;
-        // números en cápsula y la acción de cada fila como botón pequeño). Solo cambia la apariencia.
+        // Rediseño del panel: detalles de las tablas que lo piden con data-tabla-detalles (monograma de color junto a
+        // equipos y personas, números en cápsula y la acción de cada fila como botón pequeño). Solo cambia la apariencia;
+        // las demás tablas del panel no se tocan para no ensancharlas.
         (function () {
             const columnasConMonograma = /^(equipo|club|jugador|nombre|árbitro|arbitro|cancha|delegado|usuario|local|visitante|persona)/i;
-            document.querySelectorAll('main table').forEach((tabla) => {
+            document.querySelectorAll('main table[data-tabla-detalles], main [data-tabla-detalles] table').forEach((tabla) => {
                 const encabezados = [...tabla.querySelectorAll('thead th')].map((th) => th.textContent.trim());
                 tabla.querySelectorAll('tbody tr').forEach((fila) => {
                     [...fila.children].forEach((celda, i) => {

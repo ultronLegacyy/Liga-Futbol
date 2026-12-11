@@ -5,7 +5,7 @@
     «C». Cada jugador lleva data-jugador para que la captura lo actualice al marcar asistencia, número o capitán.
 --}}
 @php
-    $nombreCorto = $nombre ?? fn ($jugador) => $jugador?->persona ? trim(mb_substr((string) $jugador->persona->nombre, 0, 1).'. '.strtok((string) $jugador->persona->apellidos, ' ')) : 'Jugador';
+    $nombreCorto = $nombre ?? fn ($jugador) => $jugador?->nombreCorto() ?? 'Jugador';
     $enCancha = $filas->filter(fn ($fila) => $fila->asistio)->values();
     $banca = $filas->reject(fn ($fila) => $fila->asistio)->values();
     $portero = $enCancha->firstWhere('numero_camiseta', 1) ?? $enCancha->last();

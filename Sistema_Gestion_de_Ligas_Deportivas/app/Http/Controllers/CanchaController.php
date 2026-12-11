@@ -6,10 +6,8 @@ use App\Models\Cancha;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
 
 // Catálogo de canchas y sedes (HU-023, RF-05.1): vistas Blade y, si se pide JSON, la misma consulta en JSON
@@ -70,11 +68,9 @@ class CanchaController extends Controller
         Gate::authorize('create', Cancha::class);
 
         $datos = $request->validate($this->reglasCancha(), $this->mensajesCancha());
-        unset($datos['foto']);
 
         // El alta y su auditoría se guardan juntas o no se guarda nada (RNF-22)
-        $cancha = DB::transaction(fn () => Cancha::create($datos));
-        $this->guardarFoto($request, $cancha);
+        DB::transaction(fn () => Cancha::create($datos));
 
         return redirect()->route('canchas.index')
             ->with('success', 'Cancha registrada correctamente.');
@@ -98,34 +94,11 @@ class CanchaController extends Controller
         Gate::authorize('update', $cancha);
 
         $datos = $request->validate($this->reglasCancha(), $this->mensajesCancha());
-        unset($datos['foto']);
 
         DB::transaction(fn () => $cancha->update($datos));
-        $this->guardarFoto($request, $cancha);
 
         return redirect()->route('canchas.show', $cancha)
             ->with('success', 'Cancha actualizada correctamente.');
-    }
-
-    // Foto real opcional de la cancha (rediseño del panel): se guarda en el disco público y reemplaza a la anterior
-    private function guardarFoto(Request $request, Cancha $cancha): void
-    {
-        $foto = $request->file('foto');
-        if (! $foto instanceof UploadedFile) {
-            return;
-        }
-
-        $ruta = $foto->store('canchas', 'public');
-        if ($ruta === false) {
-            return;
-        }
-
-        $anterior = $cancha->foto_ruta;
-        $cancha->forceFill(['foto_ruta' => $ruta])->save();
-
-        if ($anterior !== null) {
-            Storage::disk('public')->delete($anterior);
-        }
     }
 
     /**
@@ -147,12 +120,11 @@ class CanchaController extends Controller
     /**
      * Reglas de validación del alta y la edición.
      *
-     * @return array<string, string|array<int, string>>
+     * @return array<string, string>
      */
     private function reglasCancha(): array
     {
         return [
-            'foto' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:4096'],
             'nombre' => 'required|string|max:255',
             'direccion_ubicacion' => 'nullable|string|max:255',
             // El máximo es el de la columna (entero sin signo)
@@ -168,9 +140,6 @@ class CanchaController extends Controller
     private function mensajesCancha(): array
     {
         return [
-            'foto.image' => 'La foto debe ser una imagen.',
-            'foto.mimes' => 'La foto debe ser JPG, PNG o WebP.',
-            'foto.max' => 'La foto no puede pesar más de 4 MB.',
             'nombre.required' => 'El nombre de la cancha es obligatorio.',
             'nombre.string' => 'El nombre de la cancha debe ser texto.',
             'nombre.max' => 'El nombre de la cancha no debe tener más de :max caracteres.',

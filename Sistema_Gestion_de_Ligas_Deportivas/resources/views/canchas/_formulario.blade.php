@@ -8,7 +8,7 @@
     <x-alert type="error" message="No se guardó la cancha. Revisa los campos marcados." />
 @endif
 
-<form method="POST" action="{{ $accion }}" enctype="multipart/form-data" novalidate class="space-y-5">
+<form method="POST" action="{{ $accion }}" novalidate class="space-y-5">
     @csrf
 
     @if ($metodo === 'PUT')
@@ -70,26 +70,6 @@
             class="{{ $campo }} sm:max-w-xs {{ $errors->has('capacidad_partidos_consecutivos') ? 'border-red-500' : 'border-gray-600' }}"
             aria-describedby="capacidad_partidos_consecutivos-ayuda @if ($errors->has('capacidad_partidos_consecutivos')) capacidad_partidos_consecutivos-error @endif"
             @if ($errors->has('capacidad_partidos_consecutivos')) aria-invalid="true" @endif
-        >
-    </x-form.field>
-
-    <x-form.field
-        name="foto"
-        label="Foto de la cancha"
-        help="Opcional. JPG, PNG o WebP de hasta 4 MB. Si no subes una, se muestra una ilustración."
-        :error="$errors->first('foto')"
-    >
-        @if ($cancha->fotoUrl())
-            <img src="{{ $cancha->fotoUrl() }}" alt="Foto actual de {{ $cancha->nombre }}" class="mb-3 h-40 w-full max-w-md rounded-xl object-cover">
-        @endif
-        <input
-            type="file"
-            id="foto"
-            name="foto"
-            accept="image/jpeg,image/png,image/webp"
-            class="{{ $campo }} {{ $errors->has('foto') ? 'border-red-500' : 'border-gray-600' }}"
-            aria-describedby="foto-ayuda @if ($errors->has('foto')) foto-error @endif"
-            @if ($errors->has('foto')) aria-invalid="true" @endif
         >
     </x-form.field>
 

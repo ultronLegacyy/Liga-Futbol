@@ -11,7 +11,7 @@
         <p class="text-sm text-gray-400">Un equipo es el mismo de una temporada a otra cuando conserva su club y su nombre.</p>
     </div>
 
-    <x-table caption="Equipos registrados y las temporadas en que han participado">
+    <x-table caption="Equipos registrados y las temporadas en que han participado" data-tabla-detalles>
         <thead class="bg-gray-700/50 text-gray-200 uppercase text-xs">
             <tr>
                 <th scope="col" class="px-4 py-3">Equipo</th>
