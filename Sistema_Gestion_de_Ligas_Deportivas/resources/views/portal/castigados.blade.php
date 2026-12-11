@@ -20,6 +20,8 @@
     }
 
     .castigo {
+        border: 0;
+        border-radius: 1.5rem;
         display: grid;
         grid-template-columns: 5.5rem minmax(0, 1fr);
         overflow-wrap: anywhere;
@@ -32,12 +34,15 @@
         place-content: center;
         gap: .25rem;
         padding: 1rem .5rem;
-        background: #c4121b;
+        background: linear-gradient(160deg, #e0263a, #8f0f22);
         color: #fff;
         text-align: center;
+        position: relative;
     }
 
-    .cuenta-castigo.temporal { background: var(--navy); }
+    /* Tarjeta roja dibujada detrás del número */
+    .cuenta-castigo::before { content: ""; position: absolute; top: .75rem; right: .625rem; width: .875rem; height: 1.25rem; border-radius: .2rem; background: rgba(255, 255, 255, .28); transform: rotate(10deg); }
+    .cuenta-castigo.temporal { background: linear-gradient(160deg, var(--royal), var(--navy)); }
 
     .cuenta-castigo b { font-family: var(--display); font-weight: 800; font-size: 2.75rem; line-height: .9; }
     .cuenta-castigo small { font-size: .75rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; line-height: 1.2; }
@@ -46,12 +51,12 @@
     .castigo .nombre { font-size: 1.125rem; font-weight: 800; line-height: 1.3; }
     .castigo .detalle { margin-top: .25rem; color: var(--texto-secundario); font-size: .9375rem; }
 
-    .castigo dl { display: grid; grid-template-columns: auto 1fr; gap: .25rem .875rem; margin: .75rem 0 0; font-size: .9375rem; }
+    .castigo dl { display: grid; grid-template-columns: auto 1fr; gap: .25rem .875rem; margin: .75rem 0 0; padding: .625rem .75rem; border-radius: .875rem; background: var(--suave); font-size: .875rem; }
     .castigo dt { color: var(--texto-secundario); }
     .castigo dd { margin: 0; }
 
     .comunicados { display: grid; gap: 1rem; margin: 0; padding: 0; list-style: none; }
-    .comunicado { padding: 1.25rem 1.5rem; border-left: 6px solid var(--lima); }
+    .comunicado { padding: 1.25rem 1.5rem; border: 0; border-radius: 1.5rem; box-shadow: inset 6px 0 0 var(--royal), var(--sombra); }
     .comunicado h3 { margin: 0; font-size: 1.1875rem; line-height: 1.3; }
     .comunicado time { display: block; margin-bottom: .25rem; color: var(--texto-secundario); font-size: .8125rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
     .comunicado p { margin: .5rem 0 0; white-space: pre-line; }

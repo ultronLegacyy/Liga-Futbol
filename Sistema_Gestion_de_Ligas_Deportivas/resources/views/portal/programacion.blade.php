@@ -15,51 +15,41 @@
 
     .partidos {
         display: grid;
-        gap: 1rem;
+        gap: 1.125rem;
         margin: 0;
         padding: 0;
         list-style: none;
     }
 
-    .partido { overflow-wrap: anywhere; }
+    .partido { overflow-wrap: anywhere; border: 0; border-radius: 1.625rem; }
     .partido p { margin: 0; }
 
+    /* Cara del partido: los dos escudos y la hora grande, sobre un degradado suave */
     .cara {
         display: grid;
-        grid-template-columns: 3.75rem minmax(0, 1fr) 3.75rem;
+        grid-template-columns: 4rem minmax(0, 1fr) 4rem;
         align-items: center;
         gap: .5rem;
-        padding: 1.125rem 1rem;
-        background: var(--suave);
+        padding: 1.25rem 1rem 1rem;
+        background: linear-gradient(180deg, #eaf0ff, #f7f9ff);
         text-align: center;
     }
 
-    .escudo {
-        display: grid;
-        place-items: center;
-        width: 3.5rem;
-        height: 3.5rem;
-        margin: 0 auto;
-        border-radius: 50%;
-        color: #fff;
-        font-family: var(--display);
-        font-weight: 800;
-        font-size: 1.125rem;
-    }
+    .cara .escudo-svg { margin: 0 auto; filter: drop-shadow(0 8px 10px rgba(11, 26, 92, .22)); }
 
-    .hora { font-family: var(--display); font-weight: 800; font-size: 2rem; line-height: 1; }
+    .hora { font-family: var(--display); font-style: italic; font-weight: 800; font-size: 2.25rem; line-height: 1; color: var(--navy); }
     .hora .sin-hora { display: block; font-family: system-ui, sans-serif; font-style: normal; font-size: .9375rem; font-weight: 700; }
 
     .estado {
         display: inline-block;
-        margin-top: .375rem;
-        padding: .25rem .625rem;
-        border-radius: .5rem;
+        margin-top: .5rem;
+        padding: .25rem .75rem;
+        border-radius: 999px;
         font-family: system-ui, sans-serif;
         font-style: normal;
         font-size: .75rem;
         font-weight: 800;
-        letter-spacing: .08em;
+        letter-spacing: .06em;
         text-transform: uppercase;
         line-height: 1.2;
         vertical-align: middle;
@@ -71,13 +61,14 @@
     .estado-finalizado { background: var(--texto); color: #fff; }
     .estado-en-juego { background: var(--lima); color: var(--tinta); }
 
-    .cuerpo { padding: 1rem 1.125rem 1.125rem; }
+    .cuerpo { padding: 1rem 1.25rem 1.25rem; }
     .antes { display: block; margin-bottom: .375rem; color: var(--texto-secundario); font-size: .9375rem; }
-    .partido .equipos { margin: 0 0 .75rem; font-size: 1.125rem; font-weight: 800; line-height: 1.3; }
+    .partido .equipos { margin: 0 0 .875rem; font-size: 1.0625rem; font-weight: 800; line-height: 1.3; }
     .partido .vs { color: var(--texto-secundario); font-weight: 500; }
 
-    .partido dl { display: grid; grid-template-columns: auto 1fr; gap: .25rem .875rem; margin: 0; font-size: .9375rem; }
-    .partido dt { color: var(--texto-secundario); }
+    /* Datos del partido en una cápsula suave, con la cancha primero */
+    .partido dl { display: grid; grid-template-columns: auto 1fr; gap: .375rem .875rem; margin: 0; padding: .75rem .875rem; border-radius: 1rem; background: var(--suave); font-size: .875rem; }
+    .partido dt { color: var(--texto-secundario); font-weight: 600; }
     .partido dd { margin: 0; }
 
     @media (min-width: 40rem) {
@@ -173,13 +164,6 @@
             'cancelado' => 'Cancelado',
             'reprogramado' => 'Reprogramado',
         ];
-        // Escudo genérico: iniciales del equipo y un color estable calculado de su nombre (sin imágenes externas)
-        $escudo = static function (?string $nombre): array {
-            $palabras = preg_split('/\s+/u', trim((string) $nombre), -1, PREG_SPLIT_NO_EMPTY) ?: ['?'];
-            $iniciales = mb_strtoupper(mb_substr($palabras[0], 0, 1).(isset($palabras[1]) ? mb_substr($palabras[1], 0, 1) : mb_substr($palabras[0], 1, 1)));
-
-            return [$iniciales, crc32((string) $nombre) % 360];
-        };
     @endphp
 
     {{-- Respuesta 52 del PO: una jornada que vuelve a revisión no desaparece sin avisar --}}
@@ -221,10 +205,8 @@
                     @php($categoria = $partido->jornada?->grupo?->categoria)
                     <li class="partido tarjeta">
                         <article aria-label="{{ $partido->local?->nombre }} contra {{ $partido->visitante?->nombre }}">
-                            @php([$inicialesLocal, $tonoLocal] = $escudo($partido->local?->nombre))
-                            @php([$inicialesVisitante, $tonoVisitante] = $escudo($partido->visitante?->nombre))
                             <div class="cara">
-                                <span class="escudo" style="background: hsl({{ $tonoLocal }} 62% 30%)" aria-hidden="true">{{ $inicialesLocal }}</span>
+                                <x-portal.escudo :nombre="$partido->local?->nombre" :tamano="56" />
                                 <p class="hora">
                                     @if ($partido->hora_partido)
                                         <time datetime="{{ $dia }}T{{ substr($partido->hora_partido, 0, 5) }}">{{ substr($partido->hora_partido, 0, 5) }} h</time>
@@ -235,7 +217,7 @@
                                         <br><span class="estado estado-{{ str_replace(' ', '-', $partido->estado) }}">{{ $etiquetas[$partido->estado] }}</span>
                                     @endisset
                                 </p>
-                                <span class="escudo" style="background: hsl({{ $tonoVisitante }} 62% 30%)" aria-hidden="true">{{ $inicialesVisitante }}</span>
+                                <x-portal.escudo :nombre="$partido->visitante?->nombre" :tamano="56" />
                             </div>
                             <div class="cuerpo">
                                 {{-- Respuesta 53 del PO: la fecha anterior del partido reprogramado --}}
