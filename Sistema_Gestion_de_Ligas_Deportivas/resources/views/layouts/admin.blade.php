@@ -47,7 +47,7 @@
     $iconos = \App\Support\MenuPanel::ICONOS;
     $rolPanel = $usuarioPanel?->getRoleNames()->first() ?? 'Sin Rol';
 @endphp
-<body class="min-h-screen bg-gray-900 text-gray-100 antialiased md:flex">
+<body class="panel-cristal min-h-screen bg-gray-900 text-gray-100 antialiased md:flex">
     <a href="#contenido" class="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-lg focus:bg-foco focus:px-4 focus:py-3 focus:font-bold focus:text-gray-950">Saltar al contenido</a>
 
     {{-- Menú lateral por área (S7-T02). En el celular se abre desde el menú inferior --}}
@@ -178,6 +178,60 @@
                     alternar(false);
                     boton.focus();
                 }
+            });
+        })();
+    </script>
+
+    <script>
+        // Rediseño del panel: colorea las cápsulas de estado según lo que dicen (verde bien, rojo mal, ámbar pendiente)
+        (function () {
+            const grupos = {
+                'estado-verde': ['activo', 'activa', 'disponible', 'vigente', 'validado', 'validada', 'pagado', 'pagada', 'aprobado', 'aprobada', 'publicada', 'publicado', 'finalizado', 'cumplida', 'cerrada', 'al corriente', 'celebrada', 'resuelto', 'habilitado'],
+                'estado-rojo': ['inactivo', 'inactiva', 'desactivado', 'desactivada', 'suspendido', 'suspendida', 'cancelado', 'cancelada', 'bloqueada', 'bloqueado', 'rechazado', 'rechazada', 'vencido', 'vencida', 'baja', 'no elegible', 'expulsado'],
+                'estado-ambar': ['pendiente', 'en revisión', 'abierta', 'borrador', 'por revisar', 'en audiencia', 'reprogramado', 'no verificado', 'en juego'],
+                'estado-azul': ['programado', 'confirmado', 'en curso', 'convocada', 'nuevo'],
+            };
+            document.querySelectorAll('main span, main td > span, main dd > span').forEach((el) => {
+                if (el.children.length > 1 || !/rounded/.test(el.className)) return;
+                const texto = el.textContent.trim().toLowerCase();
+                if (!texto || texto.length > 24) return;
+                for (const [clase, palabras] of Object.entries(grupos)) {
+                    if (palabras.includes(texto)) { el.classList.add(clase); return; }
+                }
+            });
+        })();
+    </script>
+
+    <script>
+        // Rediseño del panel: detalles de las tablas que lo piden con data-tabla-detalles (monograma de color junto a
+        // equipos y personas, números en cápsula y la acción de cada fila como botón pequeño). Solo cambia la apariencia;
+        // las demás tablas del panel no se tocan para no ensancharlas.
+        (function () {
+            const columnasConMonograma = /^(equipo|club|jugador|nombre|árbitro|arbitro|cancha|delegado|usuario|local|visitante|persona)/i;
+            document.querySelectorAll('main table[data-tabla-detalles], main [data-tabla-detalles] table').forEach((tabla) => {
+                const encabezados = [...tabla.querySelectorAll('thead th')].map((th) => th.textContent.trim());
+                tabla.querySelectorAll('tbody tr').forEach((fila) => {
+                    [...fila.children].forEach((celda, i) => {
+                        const texto = celda.textContent.trim();
+                        if (celda.colSpan > 1 || !texto) return;
+                        if (columnasConMonograma.test(encabezados[i] || '') && !celda.querySelector('img, svg, .monograma, input, select, button')) {
+                            let semilla = 0;
+                            for (const letra of texto) semilla = (semilla * 31 + letra.charCodeAt(0)) % 360;
+                            const iniciales = texto.split(/\s+/).filter((p) => /^[\p{L}]/u.test(p)).slice(0, 2).map((p) => p[0]).join('').toUpperCase();
+                            const marca = document.createElement('span');
+                            marca.className = 'monograma';
+                            marca.setAttribute('aria-hidden', 'true');
+                            marca.style.setProperty('--h', semilla);
+                            marca.textContent = iniciales || '·';
+                            celda.classList.add('celda-monograma');
+                            celda.prepend(marca);
+                        } else if (/^\d+([.,]\d+)?$/.test(texto) && celda.children.length === 0) {
+                            celda.innerHTML = '<span class="cifra">' + texto + '</span>';
+                        }
+                    });
+                    const ultima = fila.lastElementChild;
+                    ultima?.querySelectorAll(':scope a:not([class*="bg-"]):not([class*="boton-"])').forEach((enlace) => enlace.classList.add('accion-fila'));
+                });
             });
         })();
     </script>

@@ -5,6 +5,9 @@
 
 @section('content')
 <div class="bg-gray-800 border border-gray-700 rounded-xl p-4 sm:p-6 max-w-3xl">
+    <div class="mb-6 overflow-hidden rounded-2xl">
+        <x-panel.cancha-ilustracion :nombre="$cancha->nombre" class="block h-56 w-full sm:h-72" />
+    </div>
     <div class="flex flex-col sm:flex-row sm:justify-between sm:items-start gap-4 mb-6">
         <div>
             <h2 class="text-xl font-bold text-white">{{ $cancha->nombre }}</h2>

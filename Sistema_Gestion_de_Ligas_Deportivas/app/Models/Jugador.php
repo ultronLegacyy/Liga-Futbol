@@ -57,6 +57,18 @@ class Jugador extends Model
         return $this->belongsTo(Persona::class, 'persona_id');
     }
 
+    /** Nombre corto para la cancha de la cédula: inicial del nombre y primer apellido («J. Pérez»). */
+    public function nombreCorto(): string
+    {
+        $persona = $this->persona;
+
+        if ($persona === null) {
+            return 'Jugador';
+        }
+
+        return trim(mb_substr((string) $persona->nombre, 0, 1).'. '.explode(' ', trim((string) $persona->apellidos))[0]);
+    }
+
     /** @return BelongsTo<Equipo, $this> */
     public function equipo(): BelongsTo
     {

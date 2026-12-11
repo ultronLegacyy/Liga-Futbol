@@ -23,54 +23,43 @@
         <x-alert type="success" :message="session('success')" />
     @endif
 
-    <x-table caption="Catálogo de canchas y sedes">
-        <thead class="bg-gray-700/50 text-gray-200 uppercase text-xs">
-            <tr>
-                <th scope="col" class="px-4 py-3">Nombre</th>
-                <th scope="col" class="px-4 py-3">Dirección o ubicación</th>
-                <th scope="col" class="px-4 py-3">Partidos consecutivos</th>
-                <th scope="col" class="px-4 py-3">Estado</th>
-                <th scope="col" class="px-4 py-3 text-right">Acciones</th>
-            </tr>
-        </thead>
-
-        <tbody class="divide-y divide-gray-700">
-            @forelse ($canchas as $cancha)
-                <tr>
-                    <td class="px-4 py-3 font-semibold text-white">{{ $cancha->nombre }}</td>
-                    <td class="px-4 py-3">{{ $cancha->direccion_ubicacion ?? 'Sin dirección registrada' }}</td>
-                    <td class="px-4 py-3">{{ $cancha->capacidad_partidos_consecutivos }}</td>
-                    <td class="px-4 py-3">
-                        <span class="px-2 py-1 text-xs rounded bg-gray-700 text-gray-200 border border-gray-600">
-                            {{ $cancha->estado }}
-                        </span>
-                    </td>
-                    <td class="px-4 py-3 text-right space-x-3 whitespace-nowrap">
-                        <a href="{{ route('canchas.show', $cancha) }}" class="text-blue-400 hover:underline focus:outline-none focus:ring-2 focus:ring-blue-400 rounded">
-                            Ver<span class="sr-only"> {{ $cancha->nombre }}</span>
-                        </a>
-
-                        @can('view', $cancha)
-                            <a href="{{ route('canchas.bloqueos.index', $cancha) }}" class="text-green-400 hover:underline focus:outline-none focus:ring-2 focus:ring-green-400 rounded">
-                                Disponibilidad y Bloqueos<span class="sr-only"> de {{ $cancha->nombre }}</span>
+    {{-- Catálogo en tarjetas con la vista de cada cancha (rediseño del panel) --}}
+    <h3 class="sr-only">Catálogo de canchas y sedes</h3>
+    @if ($canchas->isEmpty())
+        <p class="py-6 text-center text-gray-400">No hay canchas registradas.</p>
+    @else
+        <ul class="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+            @foreach ($canchas as $cancha)
+                <li class="overflow-hidden rounded-2xl border border-gray-700 bg-gray-900 shadow-lg">
+                    <div class="relative">
+                        <x-panel.cancha-ilustracion :nombre="$cancha->nombre" class="block h-40 w-full" />
+                        <span class="absolute left-3 top-3 rounded-full px-3 py-1 text-xs font-bold {{ $cancha->estado === 'Disponible' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800' }}">{{ $cancha->estado }}</span>
+                    </div>
+                    <div class="space-y-3 p-4">
+                        <div>
+                            <h4 class="display text-2xl text-white">{{ $cancha->nombre }}</h4>
+                            <p class="text-sm text-gray-400">{{ $cancha->direccion_ubicacion ?? 'Sin dirección registrada' }}</p>
+                        </div>
+                        <p class="inline-flex rounded-full bg-gray-800 px-3 py-1 text-xs font-semibold text-gray-200">{{ $cancha->capacidad_partidos_consecutivos }} partidos consecutivos</p>
+                        <div class="flex flex-wrap gap-2 pt-1">
+                            <a href="{{ route('canchas.show', $cancha) }}" class="inline-flex min-h-11 items-center rounded-xl bg-electrico px-4 text-sm font-bold text-white hover:bg-electrico-claro focus:outline-none focus:ring-2 focus:ring-blue-400">
+                                Ver<span class="sr-only"> {{ $cancha->nombre }}</span>
                             </a>
-                        @endcan
-
-                        @can('update', $cancha)
-                            <a href="{{ route('canchas.edit', $cancha) }}" class="text-yellow-400 hover:underline focus:outline-none focus:ring-2 focus:ring-yellow-400 rounded">
-                                Editar<span class="sr-only"> {{ $cancha->nombre }}</span>
-                            </a>
-                        @endcan
-                    </td>
-                </tr>
-            @empty
-                <tr>
-                    <td colspan="5" class="px-4 py-6 text-center text-gray-400">
-                        No hay canchas registradas.
-                    </td>
-                </tr>
-            @endforelse
-        </tbody>
-    </x-table>
+                            @can('view', $cancha)
+                                <a href="{{ route('canchas.bloqueos.index', $cancha) }}" class="inline-flex min-h-11 items-center rounded-xl border border-gray-600 px-4 text-sm font-semibold text-gray-100 hover:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-blue-400">
+                                    Disponibilidad y Bloqueos<span class="sr-only"> de {{ $cancha->nombre }}</span>
+                                </a>
+                            @endcan
+                            @can('update', $cancha)
+                                <a href="{{ route('canchas.edit', $cancha) }}" class="inline-flex min-h-11 items-center rounded-xl border border-gray-600 px-4 text-sm font-semibold text-yellow-300 hover:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-yellow-400">
+                                    Editar<span class="sr-only"> {{ $cancha->nombre }}</span>
+                                </a>
+                            @endcan
+                        </div>
+                    </div>
+                </li>
+            @endforeach
+        </ul>
+    @endif
 </div>
 @endsection
