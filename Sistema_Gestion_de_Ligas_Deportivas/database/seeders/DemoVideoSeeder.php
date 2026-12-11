@@ -27,15 +27,19 @@ use App\Models\Grupo;
 use App\Models\HistorialRecursoInconformidad;
 use App\Models\Jornada;
 use App\Models\Jugador;
+use App\Models\LlaveLiguilla;
 use App\Models\Pago;
 use App\Models\Partido;
 use App\Models\Persona;
 use App\Models\RecursoInconformidad;
 use App\Models\ReglaTemporada;
 use App\Models\Sancion;
+use App\Models\TablaPosicion;
 use App\Models\Temporada;
 use App\Models\User;
+use App\Services\AvanceLiguillaService;
 use App\Services\GestionJugadorService;
+use App\Services\LiguillaService;
 use App\Services\TablaPosicionesService;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
@@ -167,6 +171,8 @@ class DemoVideoSeeder extends Seeder
         $libres = ['Primera Fuerza' => array_slice($clubes, 0, 24), 'Segunda Fuerza' => array_slice($clubes, 24, 24), 'Tercera Fuerza' => array_slice($clubes, 48, 24)];
         $equiposActuales = [];
         $grupos = [];
+        $liguillaEnCurso = null;
+        $liguillaEnVivo = null;
 
         foreach (self::CATEGORIAS as $indice => [$nombre, $rama, $numGrupos, $porGrupo, $jugadas, $dia, $desde, $hasta, $edadMin, $anios]) {
             $categoria = Categoria::query()->firstOrCreate(
@@ -195,12 +201,29 @@ class DemoVideoSeeder extends Seeder
                     $equiposActuales[$nombre][$club->id] = $equipo;
                 }
 
-                $this->calendario($grupo, $equipos, $jugadas, $lunes, $dia);
+                // El Grupo B de Primera Fuerza (la primera categoría) terminó dos semanas antes: su liguilla va en la final (abajo)
+                $enCurso = $indice === 0 && $g === 1;
+                $this->calendario($grupo, $equipos, $jugadas, $enCurso ? $lunes->subWeeks(2) : $lunes, $dia);
+                if ($enCurso) {
+                    $liguillaEnCurso = $grupo;
+                } elseif ($indice === 0) {
+                    $liguillaEnVivo = $grupo;
+                }
             }
         }
 
         foreach ($grupos as $grupo) {
             app(TablaPosicionesService::class)->recalcular($grupo);
+        }
+
+        // Liguilla en curso: cuartos y semifinales jugados, la final confirmada para este sábado. El Grupo A queda sin
+        // generar para hacerlo en vivo
+        // El Grupo A se genera en vivo: sin empates que lo impidan
+        if ($liguillaEnVivo !== null) {
+            $this->desempatar($liguillaEnVivo);
+        }
+        if ($liguillaEnCurso !== null) {
+            $this->liguilla($liguillaEnCurso, 2, $lunes->subDays(9));
         }
 
         $this->disciplina($lunes);
@@ -243,7 +266,13 @@ class DemoVideoSeeder extends Seeder
         ReglaTemporada::create([
             'temporada_id' => $temporada->id,
             'version' => (int) ReglaTemporada::query()->where('temporada_id', $temporada->id)->max('version') + 1,
+            // Las cinco categorías que exige el formulario de reglas; las cuotas son las que cobra finanzas()
             'reglas' => [
+                'cuotas' => ['inscripcion' => 3500, 'arbitraje' => 450, 'credencial_por_jugador' => 60],
+                'fechas_limite' => [
+                    'inscripcion' => CarbonImmutable::parse($temporada->fecha_inicio)->addDays(14)->toDateString(),
+                    'registro_de_jugadores' => CarbonImmutable::parse($temporada->fecha_inicio)->addDays(21)->toDateString(),
+                ],
                 'clasificacion' => ['puntos_victoria' => 3, 'puntos_empate' => 1, 'puntos_derrota' => 0],
                 'desempates' => ['diferencia_goles', 'goles_favor'],
                 'ascenso_descenso' => ['equipos_ascienden' => 2, 'equipos_descienden' => 2],
@@ -530,6 +559,95 @@ class DemoVideoSeeder extends Seeder
         return (string) ob_get_clean();
     }
 
+    /**
+     * Liguilla con los servicios del sistema (HU-055, HU-056): genera las llaves y juega $jugadas rondas, una por sábado
+     * desde $primera, con cédula cerrada y la llave resuelta. Si queda otra ronda, la deja confirmada para el sábado que sigue.
+     */
+    private function liguilla(Grupo $grupo, int $jugadas, CarbonImmutable $primera): void
+    {
+        if ($this->admin === null) {
+            return;
+        }
+
+        $liguillas = app(LiguillaService::class);
+        $avance = app(AvanceLiguillaService::class);
+        $this->desempatar($grupo);
+        $liguillas->generar($grupo, $this->admin);
+        // «Generadas el …» muestra la semana del cierre de la fase regular, no el día que se siembra
+        LlaveLiguilla::query()->where('grupo_id', $grupo->id)->update(['created_at' => $primera->subDays(3)->setTime(18, 0)]);
+
+        for ($ronda = 0; $avance->proximaRonda($liguillas->llaves($grupo))['ronda'] !== null; $ronda++) {
+            $fecha = $primera->addWeeks($ronda);
+            $jugada = $ronda < $jugadas;
+            $avance->crearRonda($grupo, $fecha->toDateString(), $fecha->toDateString(), $this->admin);
+            Jornada::query()->where('grupo_id', $grupo->id)->whereNotNull('fase_id')->orderByDesc('numero_jornada')->firstOrFail()
+                ->forceFill(['estado' => Jornada::ESTADO_PUBLICADA, 'aprobado_por_id' => $this->admin->id, 'fecha_aprobacion' => $fecha->subDays(3), 'fecha_publicacion' => $fecha->subDays(2)])->save();
+
+            $partidos = Partido::query()->where('estado', Partido::ESTADO_BORRADOR)
+                ->whereIn('id', LlaveLiguilla::query()->where('grupo_id', $grupo->id)->whereNotNull('partido_id')->select('partido_id'))
+                ->with(['local', 'visitante'])->orderBy('id')->get();
+
+            foreach ($partidos as $partido) {
+                $espacio = $this->ocupados[$fecha->toDateString()] = ($this->ocupados[$fecha->toDateString()] ?? -1) + 1;
+                $partido->forceFill([
+                    'cancha_id' => $this->canchas[$espacio % count($this->canchas)]->id,
+                    'arbitro_id' => $this->arbitros[$espacio % count($this->arbitros)]->id,
+                    'fecha_partido' => $fecha->toDateString(),
+                    'hora_partido' => self::HORAS[intdiv($espacio, count($this->canchas)) % count(self::HORAS)],
+                    'estado' => $jugada ? Partido::ESTADO_FINALIZADO : Partido::ESTADO_CONFIRMADO,
+                ])->save();
+
+                if ($jugada) {
+                    $this->resultado($partido, $partido->local, $partido->visitante);
+                    $avance->resolverLlave($partido->cedula()->firstOrFail());
+                }
+            }
+
+            if (! $jugada) {
+                return;
+            }
+        }
+    }
+
+    /**
+     * La liguilla no se genera con empates que los criterios no resuelven (#100). Con resultados al azar pasa, así que
+     * al primer empatado se le suma un gol, con su evento, en un partido que ya había ganado: no cambian sus puntos.
+     */
+    private function desempatar(Grupo $grupo): void
+    {
+        for ($intento = 0; $intento < 30; $intento++) {
+            app(TablaPosicionesService::class)->recalcular($grupo);
+            if (app(LiguillaService::class)->revisar($grupo)['problemas'] === []) {
+                return;
+            }
+
+            $filas = TablaPosicion::query()->where('grupo_id', $grupo->id)->orderBy('posicion')->orderBy('id')->get();
+            $empatado = $filas->first(fn (TablaPosicion $fila): bool => $filas->where('posicion', $fila->posicion)->count() > 1);
+            if ($empatado === null) {
+                return;
+            }
+
+            $equipoId = (int) $empatado->equipo_id;
+            $ganado = Partido::query()->whereHas('jornada', fn ($jornada) => $jornada->where('grupo_id', $grupo->id)->whereNull('fase_id'))
+                ->where(fn ($partido) => $partido->where('equipo_local_id', $equipoId)->orWhere('equipo_visitante_id', $equipoId))
+                ->with('cedula')->orderByDesc('id')->get()
+                ->first(function (Partido $partido) use ($equipoId): bool {
+                    $cedula = $partido->cedula;
+                    $esLocal = $partido->equipo_local_id === $equipoId;
+
+                    return $cedula !== null && ($esLocal ? $cedula->goles_local > $cedula->goles_visitante : $cedula->goles_visitante > $cedula->goles_local);
+                });
+            if ($ganado === null || $ganado->cedula === null) {
+                return;
+            }
+
+            $lado = $ganado->equipo_local_id === $equipoId ? 'goles_local' : 'goles_visitante';
+            $ganado->cedula->forceFill([$lado => $ganado->cedula->{$lado} + 1])->save();
+            $anotador = Jugador::query()->where('equipo_id', $equipoId)->orderBy('dorsal')->skip(9)->value('id');
+            EventoPartido::query()->create(['cedula_id' => $ganado->cedula->id, 'jugador_id' => $anotador, 'tipo' => 'Gol', 'minuto' => 90]);
+        }
+    }
+
     private function goles(): int
     {
         return [0, 0, 1, 1, 1, 2, 2, 2, 3, 3, 4][mt_rand(0, 10)];
@@ -645,7 +763,7 @@ class DemoVideoSeeder extends Seeder
     {
         foreach (array_slice($resueltos, 0, 2) as $orden => ['expediente' => $expediente, 'equipo' => $equipo, 'fecha' => $fecha]) {
             $multa = $orden === 0;
-            Sancion::create([
+            $sancion = Sancion::create([
                 'expediente_id' => $expediente->id,
                 'persona_id' => null,
                 'equipo_id' => $equipo?->id,
@@ -668,9 +786,9 @@ class DemoVideoSeeder extends Seeder
 
             if ($multa && $equipo !== null) {
                 CargoFinanciero::create([
-                    'club_id' => $equipo->club_id, 'equipo_id' => $equipo->id, 'persona_id' => null,
+                    'club_id' => $equipo->club_id, 'equipo_id' => $equipo->id, 'persona_id' => null, 'sancion_id' => $sancion->id,
                     'temporada_id' => $equipo->temporada_id, 'concepto' => 'Multa', 'monto' => 500,
-                    'vencimiento' => $fecha->addDays(15)->toDateString(), 'estado' => 'Pendiente',
+                    'vencimiento' => $fecha->addDays(15)->toDateString(), 'estado' => 'Pendiente', 'created_at' => $fecha,
                 ]);
             }
         }
@@ -811,6 +929,8 @@ class DemoVideoSeeder extends Seeder
                         'monto' => $monto,
                         'vencimiento' => $vencimiento->toDateString(),
                         'estado' => $estado,
+                        // Se registra dos semanas antes de vencer, no el día que se siembra
+                        'created_at' => $vencimiento->subDays(15),
                     ]);
 
                     if ($estado === 'Pagado') {
@@ -820,6 +940,8 @@ class DemoVideoSeeder extends Seeder
                             'metodo_pago' => $metodos[$azar % count($metodos)],
                             'referencia' => 'REF-'.str_pad((string) $cargo->id, 6, '0', STR_PAD_LEFT),
                             'validado_por_tesorero_id' => $tesorero?->id,
+                            // El comprobante es la misma imagen en blanco de los documentos de la demostración
+                            'recibo_url' => self::RUTA_DOCUMENTO,
                             'created_at' => $vencimiento->subDays(mt_rand(1, 6)),
                         ]);
                     }
@@ -936,6 +1058,8 @@ class DemoVideoSeeder extends Seeder
 
                 $this->calendario($grupo, $anteriores, null, $cierre, 6);
                 app(TablaPosicionesService::class)->recalcular($grupo);
+                // Liguillas de la temporada pasada ya jugadas: cada grupo tiene su campeón y subcampeón
+                $this->liguilla($grupo, 3, $cierre->addDays(5));
             }
         }
 

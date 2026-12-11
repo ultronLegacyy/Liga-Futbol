@@ -11,9 +11,11 @@ use App\Models\Jugador;
 use App\Models\Partido;
 use App\Models\PersonaRol;
 use App\Models\RecursoInconformidad;
+use App\Models\ReglaTemporada;
 use App\Models\Sancion;
 use App\Models\Temporada;
 use App\Models\User;
+use App\Services\AvanceLiguillaService;
 use App\Services\CierreCedulaService;
 use App\Services\ElegibilidadJugadorService;
 use App\Services\FaseRegularService;
@@ -92,6 +94,25 @@ class DemoVideoSeederTest extends TestCase
         $this->assertGreaterThan(0, $cedula->alineaciones()->where('es_capitan', true)->count());
         $this->assertTrue(app(CierreCedulaService::class)->tieneFirma($cedula, 'local'));
         $this->assertFalse(EventoPartido::query()->where('tipo', 'Amarilla')->groupBy('cedula_id', 'jugador_id')->havingRaw('count(*) > 1')->exists());
+
+        // Liguillas: las tres de la temporada pasada con campeón; la del Grupo B actual con la final confirmada sin jugar
+        $anterior = Temporada::query()->where('nombre', DemoVideoSeeder::TEMPORADA_ANTERIOR)->sole();
+        $gruposAnteriores = Grupo::query()->where('temporada_id', $anterior->id)->get();
+        $this->assertCount(3, $gruposAnteriores);
+        foreach ($gruposAnteriores as $grupoAnterior) {
+            $this->assertNotNull(app(AvanceLiguillaService::class)->campeones(app(LiguillaService::class)->llaves($grupoAnterior)), $grupoAnterior->nombre);
+        }
+        $grupoB = Grupo::query()->where('temporada_id', $actual->id)->where('nombre', 'Grupo B')
+            ->whereHas('categoria', fn ($q) => $q->where('nombre', 'Primera Fuerza'))->sole();
+        $enCurso = app(LiguillaService::class)->llaves($grupoB);
+        $final = $enCurso->where('ronda', $enCurso->max('ronda'));
+        $this->assertCount(1, $final);
+        $this->assertNull($final->first()->avanza_equipo_id);
+        $this->assertSame(Partido::ESTADO_CONFIRMADO, $final->first()->partido->estado);
+
+        // Las reglas sembradas traen las cinco categorías que exige el formulario: se pueden volver a guardar tal cual
+        $reglas = ReglaTemporada::query()->where('temporada_id', $actual->id)->orderByDesc('version')->firstOrFail()->reglas;
+        $this->assertEqualsCanonicalizing(['cuotas', 'fechas_limite', 'clasificacion', 'desempates', 'ascenso_descenso'], array_keys($reglas));
 
         // Inconformidades: pendiente, admitida que revoca y rechazada con apelación en segunda instancia
         $this->assertSame(1, RecursoInconformidad::query()->where('instancia', RecursoInconformidad::INSTANCIA_SEGUNDA)->count());
