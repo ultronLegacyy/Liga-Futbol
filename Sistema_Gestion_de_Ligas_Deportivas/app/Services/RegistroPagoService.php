@@ -71,6 +71,10 @@ class RegistroPagoService
                     ]);
                 }
 
+                if ($bloqueado->estado === CargoFinanciero::ESTADO_CANCELADO) {
+                    throw ValidationException::withMessages(['cargo' => 'El cargo está cancelado: ya no admite pagos.']);
+                }
+
                 if ($bloqueado->estado === 'Pagado') {
                     throw ValidationException::withMessages([
                         'cargo' => 'El cargo ya está pagado.',

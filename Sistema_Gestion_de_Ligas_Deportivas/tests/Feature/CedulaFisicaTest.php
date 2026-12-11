@@ -431,15 +431,39 @@ class CedulaFisicaTest extends TestCase
     // Recomendado (#89): en un partido donde no se puede guardar, un aviso en lugar del formulario y sin enlace
     public function test_un_partido_fuera_de_captura_muestra_un_aviso_sin_formulario(): void
     {
-        foreach (['borrador', 'programado', 'finalizado', 'cancelado'] as $estado) {
+        foreach (['borrador', 'programado', 'suspendido', 'cancelado'] as $estado) {
             $this->partido->forceFill(['estado' => $estado])->save();
 
             $this->actingAs($this->capturista)->get(route('cedulas.fisica.create', $this->partido))
                 ->assertOk()
-                ->assertSee('La cédula solo se captura cuando el partido está confirmado o en juego')
+                ->assertSee('La cédula solo se captura cuando el partido está confirmado, en juego o finalizado')
                 ->assertDontSee('name="clave_envio"', false);
             $this->actingAs($this->capturista)->get(route('cedulas.show', $this->partido))->assertOk()->assertDontSee('Capturar desde la cédula en papel');
         }
+    }
+
+    // Auditoría 07/12 (A1): el partido se dio por finalizado a mano antes de abrir la cédula; el papel se transcribe y se cierra igual
+    public function test_un_partido_finalizado_sin_cedula_se_transcribe_y_se_cierra_en_papel(): void
+    {
+        Storage::fake('local');
+        $this->partido->forceFill(['estado' => Partido::ESTADO_FINALIZADO])->save();
+        [$goleador] = $this->jugadores('local', 1);
+
+        $this->actingAs($this->capturista)->get(route('cedulas.fisicas.index'))->assertOk()->assertSee(route('cedulas.fisica.create', $this->partido), false);
+        $this->actingAs($this->capturista)->post(route('cedulas.fisica.store', $this->partido), $this->formulario([
+            'goles_local' => '1',
+            'alineacion' => [$goleador->id => ['asistio' => '1']],
+            'eventos' => [['jugador_id' => $goleador->id, 'tipo' => 'Gol', 'minuto' => '30']],
+        ]))->assertSessionHasNoErrors();
+        $this->actingAs($this->capturista)->post(route('cedulas.fisica.cerrar', $this->partido), [
+            'cedula_escaneada' => UploadedFile::fake()->image('cedula.jpg', 800, 1100),
+            'confirmar' => '1',
+        ])->assertSessionHasNoErrors();
+
+        $this->assertSame(CedulaArbitral::CERRADA, CedulaArbitral::query()->sole()->estado);
+        $this->assertSame(Partido::ESTADO_FINALIZADO, $this->partido->refresh()->estado);
+        // El árbitro en campo sigue sin capturar con el partido finalizado (obligatorio 2)
+        $this->assertSame(['confirmado', 'en juego'], CedulaArbitral::ESTADOS_PARTIDO_CAPTURA);
     }
 
     // Respuesta 50 del PO: el Capturista cierra la cédula en papel con el escaneo firmado; el partido queda finalizado

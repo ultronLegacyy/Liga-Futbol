@@ -43,6 +43,9 @@ class CedulaArbitral extends Model
     // Estados del partido en que el árbitro abre la cédula y captura (respuesta 24 de Medina, 14/11)
     public const ESTADOS_PARTIDO_CAPTURA = ['confirmado', 'en juego'];
 
+    // El papel también se transcribe si el partido ya se dio por finalizado sin cédula (auditoría 07/12, A1)
+    public const ESTADOS_PARTIDO_CAPTURA_PAPEL = ['confirmado', 'en juego', 'finalizado'];
+
     protected $table = 'cedulas_arbitrales';
 
     protected $fillable = [

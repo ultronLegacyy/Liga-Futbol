@@ -70,6 +70,20 @@ class ExpedienteDisciplinarioTest extends TestCase
         $this->delegadoUser = $this->usuario('Delegado del Club');
     }
 
+    // Auditoría 07/12 (B3): la noche del 31/12 en México ya es 1/1 en UTC; el folio lleva el año que termina
+    public function test_el_folio_del_expediente_usa_el_anio_de_mexico(): void
+    {
+        $this->travelTo(\Illuminate\Support\Carbon::parse('2026-12-31 20:30', 'America/Mexico_City'));
+        $this->capitanes();
+        $this->cedulas->registrarEvento($this->cedula, ['jugador_id' => $this->activo('local')->id, 'tipo' => 'Roja', 'minuto' => 72], (string) Str::uuid());
+        $this->cedulas->guardarMarcador($this->cedula, 0, 0, (string) Str::uuid());
+        $this->firmarAmbos();
+
+        $this->actingAs($this->arbitro)->post(route('cedulas.cerrar', $this->partido), ['confirmar' => '1'])->assertSessionHasNoErrors();
+
+        $this->assertStringStartsWith('EXP-2026-', (string) ExpedienteDisciplinario::where('cedula_id', $this->cedula->id)->value('folio'));
+    }
+
     /**
      * HU-044 Criterio 1: Cédula con tarjeta roja genera automáticamente expediente disciplinario
      * al cerrarse, vinculando personas, equipos y evidencias.

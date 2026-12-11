@@ -338,4 +338,16 @@ class UserControllerTest extends TestCase
             ->where('registro_id', $usuario->getKey())
             ->where('accion', $accion);
     }
+
+    // Auditoría 07/12 (A4): desactivar la cuenta corta la sesión abierta y deja sin efecto la cookie de «Recordarme»
+    public function test_cuenta_desactivada_con_sesion_abierta_pierde_el_acceso_en_la_siguiente_peticion(): void
+    {
+        $usuario = User::factory()->create(['estatus' => 'activo', 'remember_token' => 'token-recordarme-anterior'])->assignRole('Jugador');
+        $this->actingAs($usuario);
+        $usuario->forceFill(['estatus' => 'inactivo'])->save();
+
+        $this->get(route('canchas.index'))->assertRedirect(route('login'))->assertSessionHas('status', \App\Http\Middleware\CuentaActiva::MENSAJE);
+        $this->assertGuest();
+        $this->assertNotSame('token-recordarme-anterior', $usuario->fresh()->remember_token);
+    }
 }

@@ -44,7 +44,7 @@ class CapturaCedulaFisicaService
     public function pendientes(): Collection
     {
         return Partido::query()
-            ->whereIn('estado', CedulaArbitral::ESTADOS_PARTIDO_CAPTURA)
+            ->whereIn('estado', CedulaArbitral::ESTADOS_PARTIDO_CAPTURA_PAPEL)
             ->whereNotNull('fecha_partido')
             ->where('fecha_partido', '<=', GestionJugadorService::hoy())
             ->where(fn (Builder $consulta) => $consulta
@@ -97,7 +97,7 @@ class CapturaCedulaFisicaService
         // conMotivo ya abre la transacción: la cédula queda bloqueada hasta el final
         $cedula = $this->auditoria->conMotivo('Captura de la cédula en papel del partido '.$partido->id, function () use ($partido, $datos, $clave, $usuario, &$yaGuardado): CedulaArbitral {
             // Abre la cédula, o la pone al día con la plantilla si ya estaba abierta (valida el estado del partido)
-            $cedula = $this->cedulas->abrir($partido);
+            $cedula = $this->cedulas->abrir($partido, papel: true);
 
             // Obligatorio 1 (#89): este formulario ya se guardó; con otros datos tampoco se aplica (RNF-21)
             if ($cedula->envios()->where('clave_envio', $this->claveDe($clave, 'marcador'))->exists()) {
@@ -151,7 +151,7 @@ class CapturaCedulaFisicaService
     {
         return match (true) {
             $cedula?->estaCerrada() === true => 'La cédula de este partido ya está cerrada: ya no se puede modificar.',
-            ! in_array($partido->estado, CedulaArbitral::ESTADOS_PARTIDO_CAPTURA, true) => 'La cédula solo se captura cuando el partido está confirmado o en juego. Estado actual: '.$partido->estado.'.',
+            ! in_array($partido->estado, CedulaArbitral::ESTADOS_PARTIDO_CAPTURA_PAPEL, true) => 'La cédula solo se captura cuando el partido está confirmado, en juego o finalizado. Estado actual: '.$partido->estado.'.',
             $cedula?->tieneCapturaDeCampo() === true => self::CAPTURADA_EN_CAMPO,
             default => null,
         };

@@ -11,6 +11,8 @@ use App\Models\Partido;
 use App\Models\Persona;
 use App\Models\Sancion;
 use App\Models\User;
+use App\Services\AdeudoClubService;
+use App\Services\VigenciaSancionService;
 use Database\Seeders\CatalogoSancionesArticulosSeeder;
 use Database\Seeders\RoleAndPermissionSeeder;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
@@ -196,6 +198,29 @@ class AudienciaYResolucionTest extends TestCase
             'estado' => 'Pendiente',
         ]);
         $this->assertSame(1, CargoFinanciero::where('club_id', $equipo->club_id)->where('concepto', 'Multa')->count());
+    }
+
+    // Auditoría 07/12 (M2): si un recurso revoca la multa, su cargo queda cancelado y deja de cobrarse
+    public function test_multa_revocada_por_recurso_cancela_su_cargo(): void
+    {
+        $this->actingAs($this->tribunalUser)
+            ->post(route('disciplina.expedientes.sanciones.store', $this->expediente), [
+                'equipo_id' => $this->partido->equipo_local_id,
+                'articulo_id' => $this->articulo->id,
+                'tipo_sancion' => Sancion::TIPO_MULTA,
+                'monto_multa' => 1500,
+                'motivo_resolucion' => 'Conducta impropia de la porra del club local conforme a los estatutos de la liga.',
+            ])->assertSessionHasNoErrors();
+        $sancion = Sancion::where('expediente_id', $this->expediente->id)->sole();
+        $cargo = CargoFinanciero::where('sancion_id', $sancion->id)->sole();
+        $this->assertSame(150000, $cargo->centavosDeSaldo());
+
+        $this->assertTrue(app(VigenciaSancionService::class)->cancelarSancionPorRecurso($sancion, 'Recurso admitido: se revoca la multa'));
+
+        $cargo->refresh();
+        $this->assertSame(CargoFinanciero::ESTADO_CANCELADO, $cargo->estado);
+        $this->assertSame(0, $cargo->centavosDeSaldo());
+        $this->assertFalse(app(AdeudoClubService::class)->cargosConSaldoQueVencenHasta(now()->addYear())->contains('id', $cargo->id));
     }
 
     /**
@@ -527,5 +552,44 @@ class AudienciaYResolucionTest extends TestCase
 
         $sancion->refresh();
         $this->assertFalse($sancion->publicada_en_boletin);
+    }
+
+    // Auditoría 07/12 (A2): con dos expulsados en la misma cédula, el primer dictamen no cierra el expediente
+    public function test_con_dos_involucrados_el_formulario_no_cierra_el_expediente_hasta_sancionar_al_ultimo(): void
+    {
+        $segundo = Jugador::where('equipo_id', $this->partido->equipo_visitante_id)->firstOrFail();
+        ExpedienteInvolucrado::create([
+            'expediente_id' => $this->expediente->id,
+            'persona_id' => $segundo->persona_id,
+            'equipo_id' => $this->partido->equipo_visitante_id,
+            'tipo_involucrado' => 'jugador_expulsado',
+            'descripcion_participacion' => 'Expulsión directa con tarjeta roja',
+        ]);
+        $casillaMarcada = '/name="cerrar_expediente" value="1"\s+checked/';
+        $dictaminar = fn (Jugador $jugador, Partido $partido, string $cerrar) => $this->actingAs($this->tribunalUser)
+            ->post(route('disciplina.expedientes.sanciones.store', $this->expediente), [
+                'persona_id' => $jugador->persona_id,
+                'equipo_id' => $jugador->equipo_id,
+                'articulo_id' => $this->articulo->id,
+                'tipo_sancion' => Sancion::TIPO_PARTIDOS,
+                'partidos_suspendidos' => 2,
+                'fecha_inicio' => now(Sancion::ZONA_HORARIA)->toDateString(),
+                'cerrar_expediente' => $cerrar,
+                'motivo_resolucion' => 'Se acreditó la conducta violenta reportada en la cédula arbitral del partido.',
+            ])->assertSessionHasNoErrors();
+
+        $html = $this->actingAs($this->tribunalUser)->get(route('disciplina.expedientes.show', $this->expediente))->assertOk()->getContent();
+        $this->assertDoesNotMatchRegularExpression($casillaMarcada, (string) $html);
+
+        // Lo que envía el formulario con la casilla desmarcada: solo el campo oculto en 0
+        $dictaminar($this->jugadorInvolucrado, $this->partido, '0');
+        $this->assertTrue($this->expediente->refresh()->estaAbierto());
+
+        $html = $this->actingAs($this->tribunalUser)->get(route('disciplina.expedientes.show', $this->expediente))->assertOk()->getContent();
+        $this->assertMatchesRegularExpression($casillaMarcada, (string) $html);
+
+        $dictaminar($segundo, $this->partido, '1');
+        $this->assertTrue($this->expediente->refresh()->estaResuelto());
+        $this->assertSame(2, Sancion::where('expediente_id', $this->expediente->id)->count());
     }
 }

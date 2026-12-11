@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\CargoFinanciero;
 use App\Models\Jugador;
 use App\Models\Partido;
 use App\Models\Sancion;
@@ -248,6 +249,10 @@ class VigenciaSancionService
             $bloqueada->estado = Sancion::ESTADO_CANCELADA;
             $bloqueada->publicada_en_boletin = false;
             $bloqueada->save();
+
+            // La multa revocada deja de cobrarse; lo ya pagado queda registrado (auditoría 07/12, M2)
+            CargoFinanciero::query()->where('sancion_id', $bloqueada->id)->where('estado', '!=', 'Pagado')->lockForUpdate()->get()
+                ->each(fn (CargoFinanciero $cargo) => $cargo->update(['estado' => CargoFinanciero::ESTADO_CANCELADO]));
 
             return true;
         });

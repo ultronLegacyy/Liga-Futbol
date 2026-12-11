@@ -320,6 +320,7 @@ class DisciplinaResolucionService
             'equipo_id' => $equipo->id,
             'persona_id' => $personaId,
             'temporada_id' => $temporadaId,
+            'sancion_id' => $sancion->id,
             'concepto' => 'Multa',
             'monto' => $sancion->monto_multa,
             'vencimiento' => $fechaVencimiento,

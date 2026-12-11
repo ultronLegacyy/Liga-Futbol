@@ -546,8 +546,14 @@
                 <div class="mt-6 border-t border-emerald-900/50 pt-5">
                     <h3 class="text-base font-bold text-emerald-200 mb-2">Dictaminar Resolución y Sanción Disciplinaria</h3>
                     <p class="text-xs text-gray-300 mb-4">
-                        Al dictaminar la sanción, el sistema calculará automáticamente la vigencia de partidos, generará los bloqueos de alineación y transicionará el expediente a estado <strong>Resuelto</strong>.
+                        Al dictaminar la sanción, el sistema calculará automáticamente la vigencia de partidos, generará los bloqueos de alineación y, si marcas «Cerrar el expediente», lo pasará a estado <strong>Resuelto</strong>.
                     </p>
+                    @php
+                        // Con varios involucrados sin sanción, el expediente sigue abierto para dictaminar a los demás
+                        $sinSancion = $expediente->involucrados->whereNotNull('persona_id')->pluck('persona_id')
+                            ->diff($expediente->sanciones->pluck('persona_id'))->unique()->count();
+                        $cerrarPorOmision = old('cerrar_expediente', $sinSancion <= 1 ? '1' : '0') === '1';
+                    @endphp
 
                     <form method="POST" action="{{ route('disciplina.expedientes.sanciones.store', $expediente) }}" class="space-y-4">
                         @csrf
@@ -638,11 +644,16 @@
                                 <input type="checkbox" name="validar_inmediatamente" value="1" {{ old('validar_inmediatamente') ? 'checked' : '' }} class="h-4 w-4 rounded border-gray-600 bg-gray-900 text-emerald-600 focus:ring-emerald-500">
                                 <span>Validar oficialmente en este acto por el Tribunal de Penas</span>
                             </label>
+                            <input type="hidden" name="cerrar_expediente" value="0">
+                            <label class="flex items-center gap-2 cursor-pointer">
+                                <input type="checkbox" name="cerrar_expediente" value="1" {{ $cerrarPorOmision ? 'checked' : '' }} class="h-4 w-4 rounded border-gray-600 bg-gray-900 text-emerald-600 focus:ring-emerald-500">
+                                <span>Cerrar el expediente con este dictamen (desmárcalo si falta sancionar a otro involucrado)</span>
+                            </label>
                         </div>
 
                         <div class="flex items-center justify-between border-t border-gray-700 pt-4">
                             <span class="text-xs text-amber-300">
-                                Aviso: El dictamen resolverá definitivamente la instrucción del expediente.
+                                Aviso: la sanción dictaminada es definitiva.
                             </span>
                             <button type="submit" class="rounded-lg bg-emerald-600 px-6 py-2.5 text-sm font-bold text-white hover:bg-emerald-500">
                                 Dictaminar Sanción y Resolver Expediente

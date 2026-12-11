@@ -297,6 +297,26 @@ class CedulaServiceTest extends TestCase
         $this->assertSame([1, 2, 3, 4], $this->cedula->alineaciones()->whereNull('jugador_id')->orderBy('numero_camiseta')->pluck('numero_camiseta')->all());
     }
 
+    // Auditoría 07/12 (B5): el capitán que quedó inhabilitado con la cédula abierta; el mensaje dice cómo salir
+    public function test_quitar_la_asistencia_del_capitan_inhabilitado_pide_elegir_otro_capitan(): void
+    {
+        $capitan = $this->jugador('local');
+        $this->servicio->guardarAlineacion($this->cedula, $capitan->id, ['asistio' => true, 'es_capitan' => true], (string) Str::uuid());
+        $otro = Jugador::query()->where('equipo_id', $capitan->equipo_id)->where('estado_elegibilidad', 'Activo')->whereKeyNot($capitan->id)->orderBy('id')->firstOrFail();
+        $capitan->update(['estado_elegibilidad' => 'Suspendido']);
+
+        $this->assertRechazo(
+            'es_capitan',
+            'Es el capitán y no está habilitado: elige a otro capitán y luego quita su asistencia.',
+            fn () => $this->servicio->guardarAlineacion($this->cedula, $capitan->id, ['asistio' => false], (string) Str::uuid())
+        );
+
+        // Con otro capitán ya se puede quitar su asistencia
+        $this->servicio->guardarAlineacion($this->cedula, $otro->id, ['es_capitan' => true], (string) Str::uuid());
+        $this->servicio->guardarAlineacion($this->cedula, $capitan->id, ['asistio' => false], (string) Str::uuid());
+        $this->assertFalse((bool) $this->cedula->alineaciones()->where('jugador_id', $capitan->id)->value('asistio'));
+    }
+
     private function jugador(string $lado): Jugador
     {
         return Jugador::query()
