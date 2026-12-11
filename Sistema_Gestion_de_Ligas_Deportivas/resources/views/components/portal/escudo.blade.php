@@ -1,18 +1,13 @@
 @props(['nombre' => '', 'tamano' => 78])
-{{--
-    Escudo de equipo del rediseño (prototipo aprobado para presentar, 10/12/2026): mientras los clubes no suban su
-    logo, cada equipo tiene un escudo inventado pero estable, calculado de su nombre: una de cuatro formas (franja con
-    estrella, rayas con balón, medallón con pico y escudo con galón) y dos colores. SVG en línea, decorativo.
---}}
+{{-- Escudo decorativo y estable, calculado del nombre del equipo: una de cuatro formas y dos colores. SVG en línea --}}
 @php
     $semilla = crc32((string) $nombre);
     $tono = $semilla % 360;
     $forma = intdiv($semilla, 360) % 4;
     $color = "hsl({$tono} 68% 38%)";
     $acento = ['#ffffff', '#ffb020', '#7cc6ff', '#0d1220'][intdiv($semilla, 1440) % 4];
-    $alto = (int) round($tamano * 64 / 64);
 @endphp
-<svg viewBox="0 0 64 64" width="{{ $tamano }}" height="{{ $alto }}" {{ $attributes->merge(['class' => 'escudo-svg']) }} aria-hidden="true" focusable="false">
+<svg viewBox="0 0 64 64" width="{{ $tamano }}" height="{{ $tamano }}" {{ $attributes->merge(['class' => 'escudo-svg']) }} aria-hidden="true" focusable="false">
     @if ($forma === 0)
         <path d="M32 3 57 11v19c0 15-11 25-25 31C18 55 7 45 7 30V11Z" fill="{{ $color }}" stroke="#fff" stroke-width="3"/>
         <path d="M7 30 57 18v12c0 3-.4 5.5-1 8L9 49c-1.3-6-2-12-2-19Z" fill="{{ $acento }}" opacity=".92"/>

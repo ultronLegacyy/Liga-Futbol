@@ -11,10 +11,9 @@
 
     .seccion-titulo span { display: inline-block; padding-bottom: .375rem; border-bottom: 4px solid var(--acento); }
 
-    .tabla-envoltura { overflow-x: auto; }
 
     /* Tabla en renglones separados, como tarjetas: más fácil de seguir en el celular */
-    .tabla-envoltura { padding: .375rem .625rem .625rem; }
+    .tabla-envoltura { overflow-x: auto; padding: .375rem .625rem .625rem; }
     table.posiciones { width: 100%; border-collapse: separate; border-spacing: 0 .375rem; font-size: .9375rem; }
     .posiciones caption { padding: .625rem .5rem .25rem; text-align: left; color: var(--texto-secundario); font-size: .875rem; }
     .posiciones th, .posiciones td { padding: .625rem .5rem; text-align: right; white-space: nowrap; }
@@ -49,6 +48,12 @@
     .resultado .marcador { padding: .25rem .875rem; border-radius: 1rem; background: var(--suave); font-family: var(--display); font-style: italic; font-weight: 800; font-size: 2rem; line-height: 1; white-space: nowrap; text-align: center; color: var(--navy); }
     .resultado .lado { display: inline-flex; align-items: center; gap: .5rem; }
     .resultado .visitante.lado { justify-content: flex-end; }
+    .resultado .escudo-svg { flex: none; }
+    /* En el celular el escudo va arriba del nombre, para que el nombre tenga todo el ancho de su columna */
+    @media (max-width: 39.99rem) {
+        .resultado .lado { flex-direction: column; align-items: flex-start; gap: .25rem; }
+        .resultado .visitante.lado { flex-direction: column-reverse; align-items: flex-end; }
+    }
     .resultado .gana { color: var(--marino); }
     .resultado .datos { grid-column: 1 / -1; margin: 0; color: var(--texto-secundario); font-size: .875rem; }
 

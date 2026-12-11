@@ -40,7 +40,7 @@
         position: relative;
     }
 
-    /* Tarjeta roja dibujada detrás del número */
+    /* Tarjeta roja dibujada en la esquina superior */
     .cuenta-castigo::before { content: ""; position: absolute; top: .75rem; right: .625rem; width: .875rem; height: 1.25rem; border-radius: .2rem; background: rgba(255, 255, 255, .28); transform: rotate(10deg); }
     .cuenta-castigo.temporal { background: linear-gradient(160deg, var(--royal), var(--navy)); }
 
