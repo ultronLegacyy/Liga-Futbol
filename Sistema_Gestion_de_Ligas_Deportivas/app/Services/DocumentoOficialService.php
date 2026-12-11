@@ -33,6 +33,7 @@ class DocumentoOficialService
     {
         $cargos = CargoFinanciero::query()
             ->where('club_id', $club->getKey())
+            ->where('estado', '!=', CargoFinanciero::ESTADO_CANCELADO)
             ->when($temporada !== null, fn ($consulta) => $consulta->where('temporada_id', $temporada?->getKey()))
             ->with([
                 'temporada:id,nombre',

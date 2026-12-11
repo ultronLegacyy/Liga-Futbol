@@ -45,7 +45,7 @@
                     @foreach ($lista as $partido)
                         @php
                             $cedula = $partido->cedula;
-                            [$textoCedula, $claseCedula] = $estadoCedula[$cedula?->estado] ?? ['Cédula sin abrir', 'bg-gray-600 text-white'];
+                            [$textoCedula, $claseCedula] = $estadoCedula[$cedula?->estado ?? ''] ?? ['Cédula sin abrir', 'bg-gray-600 text-white'];
                             $capturar = $cedula?->estado === 'abierta';
                         @endphp
                         <li class="overflow-hidden rounded-2xl border border-gray-700 bg-gray-800 shadow-lg">

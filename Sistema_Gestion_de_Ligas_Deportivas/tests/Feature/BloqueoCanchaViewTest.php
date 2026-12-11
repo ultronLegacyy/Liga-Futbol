@@ -94,8 +94,9 @@ class BloqueoCanchaViewTest extends TestCase
     {
         BloqueoCancha::create([
             'cancha_id' => $this->cancha->id,
-            'fecha_inicio' => Carbon::now()->subHour(),
-            'fecha_fin' => Carbon::now()->addHours(3),
+            // Hora de reloj de México, como la captura el formulario
+            'fecha_inicio' => Carbon::parse(now('America/Mexico_City')->toDateTimeString())->subHour(),
+            'fecha_fin' => Carbon::parse(now('America/Mexico_City')->toDateTimeString())->addHours(3),
             'motivo' => 'Campo inundado por tormenta',
         ]);
 
@@ -106,6 +107,24 @@ class BloqueoCanchaViewTest extends TestCase
         $respuesta->assertSee('Bloqueada Actualmente');
         $respuesta->assertSee('Campo inundado por tormenta');
         $respuesta->assertSee('En Curso');
+    }
+
+    // Auditoría 07/12 (B2): 21:00 en México ya es el día siguiente en UTC; el bloqueo de 18:00 a 22:00 sigue en curso
+    public function test_el_bloqueo_en_curso_se_mide_con_la_hora_de_mexico(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-09 21:00', 'America/Mexico_City'));
+        BloqueoCancha::create([
+            'cancha_id' => $this->cancha->id,
+            'fecha_inicio' => '2026-12-09 18:00:00',
+            'fecha_fin' => '2026-12-09 22:00:00',
+            'motivo' => 'Torneo relámpago nocturno',
+        ]);
+
+        $this->actingAs($this->admin)->get(route('canchas.bloqueos.index', $this->cancha))
+            ->assertOk()
+            ->assertSee('Bloqueada Actualmente')
+            ->assertSee('En Curso')
+            ->assertSee('value="2026-12-09"', false);
     }
 
     // 4. Indicador cuando el estado general de la cancha es Inactiva

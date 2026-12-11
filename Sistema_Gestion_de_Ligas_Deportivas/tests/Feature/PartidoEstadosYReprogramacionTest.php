@@ -151,6 +151,24 @@ class PartidoEstadosYReprogramacionTest extends TestCase
         $this->assertSame(Partido::ESTADO_FINALIZADO, $partido->fresh()->estado);
     }
 
+    // Auditoría 07/12 (M3): al cancelar, el árbitro queda libre para otro partido en ese mismo horario
+    public function test_cancelar_libera_al_arbitro_para_otro_partido_en_el_mismo_horario(): void
+    {
+        $datos = ['jornada_id' => $this->jornada->id, 'equipo_local_id' => $this->local->id, 'equipo_visitante_id' => $this->visitante->id, 'fecha_partido' => '2026-11-20', 'hora_partido' => '10:00:00', 'estado' => Partido::ESTADO_PROGRAMADO];
+        $cancelado = Partido::create($datos + ['cancha_id' => $this->cancha1->id, 'arbitro_id' => $this->arbitro1->id]);
+
+        $this->actingAs($this->programador)
+            ->patch(route('partidos.estado.update', $cancelado), ['estado' => Partido::ESTADO_CANCELADO, 'motivo' => 'Fuerza mayor por tormenta eléctrica en la zona.'])
+            ->assertSessionHasNoErrors();
+
+        $this->assertNull($cancelado->fresh()->arbitro_id);
+        $this->assertDatabaseHas('auditoria_logs', ['tabla_afectada' => 'partidos', 'registro_id' => $cancelado->id, 'accion' => 'actualizar']);
+        $inicio = \Illuminate\Support\Carbon::parse('2026-11-20 10:00:00');
+        $this->assertNull(app(\App\Services\AsignacionArbitroService::class)->motivoDeRechazoHorario($this->arbitro1, $inicio));
+        Partido::create($datos + ['cancha_id' => $this->cancha2->id, 'arbitro_id' => $this->arbitro1->id]);
+        $this->assertSame(1, Partido::query()->where('arbitro_id', $this->arbitro1->id)->count());
+    }
+
     public function test_transicion_a_cancelado_o_suspendido_requiere_motivo_obligatorio(): void
     {
         $partido = Partido::create([

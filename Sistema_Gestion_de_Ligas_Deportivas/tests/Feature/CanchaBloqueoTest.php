@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Http\Requests\StoreBloqueoCanchaRequest;
 use App\Models\BloqueoCancha;
 use App\Models\Cancha;
 use App\Models\User;
@@ -205,6 +206,31 @@ class CanchaBloqueoTest extends TestCase
     // =========================================================================
     // BLOQUE 3: Regla de Negocio Anti-Traslapes (HU-024) - Rechazo estricto de traslapes
     // =========================================================================
+
+    // Auditoría 07/12 (B4): otra petición guarda un bloqueo entre la validación y el guardado; no deben quedar dos traslapados
+    public function test_rechaza_el_traslape_que_aparece_despues_de_validar(): void
+    {
+        $dia = Carbon::now()->addDays(5);
+        $this->app->afterResolving(StoreBloqueoCanchaRequest::class, function (): void {
+            BloqueoCancha::create([
+                'cancha_id' => $this->canchaPrincipal->id,
+                'fecha_inicio' => Carbon::now()->addDays(5)->setTime(9, 0),
+                'fecha_fin' => Carbon::now()->addDays(5)->setTime(11, 0),
+                'motivo' => 'Bloqueo guardado por otra petición al mismo tiempo',
+            ]);
+        });
+
+        $this->actingAs($this->admin)
+            ->postJson(route('canchas.bloqueos.store', $this->canchaPrincipal), [
+                'fecha_inicio' => $dia->copy()->setTime(10, 0)->toDateTimeString(),
+                'fecha_fin' => $dia->copy()->setTime(12, 0)->toDateTimeString(),
+                'motivo' => 'Intento de bloqueo simultáneo',
+            ])
+            ->assertStatus(422)
+            ->assertJsonFragment(['fecha_inicio' => ['La cancha ya cuenta con un bloqueo registrado que se traslapa con el horario seleccionado.']]);
+
+        $this->assertSame(1, BloqueoCancha::query()->where('cancha_id', $this->canchaPrincipal->id)->count());
+    }
 
     public function test_rechaza_traslape_cuando_nuevo_bloqueo_esta_contenido_en_uno_existente(): void
     {

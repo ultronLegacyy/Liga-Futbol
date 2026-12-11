@@ -100,9 +100,9 @@ class CedulaService
      * Abre la cédula del partido con la plantilla de los dos equipos. Si ya está abierta, solo suma a los
      * jugadores agregados a la plantilla después, sin tocar lo capturado; abrirla otra vez no duplica nada.
      */
-    public function abrir(Partido $partido): CedulaArbitral
+    public function abrir(Partido $partido, bool $papel = false): CedulaArbitral
     {
-        $this->validarEstadoDelPartido($partido);
+        $this->validarEstadoDelPartido($partido, $papel);
 
         $existente = $partido->cedula()->first();
 
@@ -167,10 +167,19 @@ class CedulaService
             // HU-019: también el capitán, que firma la cédula (HU-075), aunque no se marque su asistencia
             if ($asistio || $esCapitan) {
                 $jugadorInstancia = $fila->jugador()->firstOrFail();
-                $this->reglaEdad->validarAlineacion($jugadorInstancia);
-                $this->controlSanciones->validarAlineacionJugador($jugadorInstancia, $bloqueada->partido);
-                // HU-019: el resto de la elegibilidad (padrón, cuota, registro, categoría); no verificado nunca se habilita
-                $this->elegibilidad->exigirHabilitado($jugadorInstancia, $bloqueada->partido);
+                try {
+                    $this->reglaEdad->validarAlineacion($jugadorInstancia);
+                    $this->controlSanciones->validarAlineacionJugador($jugadorInstancia, $bloqueada->partido);
+                    // HU-019: el resto de la elegibilidad (padrón, cuota, registro, categoría); no verificado nunca se habilita
+                    $this->elegibilidad->exigirHabilitado($jugadorInstancia, $bloqueada->partido);
+                } catch (ValidationException $e) {
+                    // Auditoría 07/12 (B5): quitar la asistencia del capitán inhabilitado se rechaza porque sigue de capitán
+                    if (! $asistio && ! array_key_exists('es_capitan', $datos)) {
+                        throw ValidationException::withMessages(['es_capitan' => 'Es el capitán y no está habilitado: elige a otro capitán y luego quita su asistencia.']);
+                    }
+
+                    throw $e;
+                }
             }
 
             if ($esCapitan) {
@@ -387,10 +396,10 @@ class CedulaService
         DB::afterCommit(fn () => Storage::disk('local')->delete(array_values(array_filter($rutas, fn (string $ruta): bool => str_starts_with($ruta, 'cedulas/')))));
     }
 
-    // Solo se abre y se captura mientras el partido está confirmado o en juego
-    public function validarEstadoDelPartido(Partido $partido): void
+    // Solo se abre y se captura mientras el partido está confirmado o en juego; el papel, también ya finalizado
+    public function validarEstadoDelPartido(Partido $partido, bool $papel = false): void
     {
-        if (! in_array($partido->estado, CedulaArbitral::ESTADOS_PARTIDO_CAPTURA, true)) {
+        if (! in_array($partido->estado, $papel ? CedulaArbitral::ESTADOS_PARTIDO_CAPTURA_PAPEL : CedulaArbitral::ESTADOS_PARTIDO_CAPTURA, true)) {
             throw ValidationException::withMessages([
                 'estado' => 'La cédula solo se abre y se captura cuando el partido está confirmado o en juego.',
             ]);
@@ -446,7 +455,7 @@ class CedulaService
             $this->rechazarCerrada();
         }
 
-        $this->validarEstadoDelPartido($bloqueada->partido()->firstOrFail());
+        $this->validarEstadoDelPartido($bloqueada->partido()->firstOrFail(), $bloqueada->esDePapel());
 
         return $bloqueada;
     }

@@ -160,6 +160,8 @@ class JugadorBajaRenovacionTest extends TestCase
         $this->assertSame($equipoAnterior->id, $inscripcionAnterior->fresh()->equipo_id);
         $this->assertSame(1, Persona::query()->whereKey($persona->id)->count());
         $this->assertSame(2, Jugador::query()->where('persona_id', $persona->id)->count());
+        // Auditoría 07/12 (A3): Tesorería lo encuentra para cobrarle la cuota de la nueva temporada
+        $this->assertDatabaseHas('persona_roles', ['persona_id' => $persona->id, 'rol' => 'jugador', 'temporada_id' => $temporadaActual->id]);
         // Una sola entrada de auditoría por la renovación (la del trait Auditable), con el motivo.
         $this->assertSame(1, \App\Models\AuditoriaLog::query()->where('tabla_afectada', 'jugadores_equipos')->where('registro_id', $inscripcionRenovada->id)->count());
         $this->assertDatabaseHas('auditoria_logs', [
