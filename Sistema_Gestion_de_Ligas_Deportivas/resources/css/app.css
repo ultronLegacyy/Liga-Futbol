@@ -76,3 +76,100 @@
     letter-spacing: -0.01em;
     line-height: 0.92;
 }
+
+/*
+ * Rediseño del panel (tema «Cristal nocturno», pedido del PO el 10/12/2026): fondo oscuro con profundidad y manchas
+ * de color (azul, violeta y ámbar) en lugar de un solo azul, tarjetas de cristal esmerilado, menú lateral claro
+ * sobre oscuro y acentos de contraste. Va sin capa para ganarle a las utilidades: así lo toman las 91 vistas del
+ * panel de todos los roles sin reescribirlas. Solo aplica dentro de body.panel-cristal (layouts.admin).
+ */
+body.panel-cristal {
+    background-color: #070b18;
+    background-image:
+        radial-gradient(42rem 32rem at 8% -6%, rgba(31, 94, 255, .55), transparent 70%),
+        radial-gradient(36rem 30rem at 96% 12%, rgba(139, 92, 246, .38), transparent 70%),
+        radial-gradient(40rem 30rem at 70% 108%, rgba(255, 145, 64, .26), transparent 70%),
+        radial-gradient(30rem 24rem at 20% 90%, rgba(124, 198, 255, .18), transparent 70%),
+        linear-gradient(180deg, #0a1028 0%, #070b18 100%);
+    background-attachment: fixed;
+}
+
+/* Líneas de cancha muy suaves detrás de todo */
+body.panel-cristal::before {
+    content: "";
+    position: fixed;
+    inset: 4vh 3vw;
+    z-index: -1;
+    border: 2px solid rgba(255, 255, 255, .05);
+    border-radius: 18px;
+    background:
+        radial-gradient(circle at 50% 50%, transparent 0 110px, rgba(255, 255, 255, .05) 111px 113px, transparent 114px),
+        linear-gradient(90deg, transparent calc(50% - 1px), rgba(255, 255, 255, .05) calc(50% - 1px) calc(50% + 1px), transparent calc(50% + 1px));
+    pointer-events: none;
+}
+
+/* Menú lateral: cristal oscuro y la opción activa en blanco con texto marino (contraste) */
+.panel-cristal #menu-lateral {
+    background: rgba(9, 14, 34, .62);
+    border-right: 1px solid rgba(255, 255, 255, .08);
+    backdrop-filter: blur(22px) saturate(140%);
+}
+
+.panel-cristal #menu-lateral a[aria-current="page"] {
+    background: #fff;
+    color: #0b1a4a;
+    box-shadow: 0 14px 30px -14px rgba(124, 198, 255, .7);
+}
+
+.panel-cristal #menu-lateral a[aria-current="page"] svg { color: #1f5eff; }
+
+/* Barra superior y menú inferior: cristal */
+.panel-cristal header.sticky {
+    background: rgba(9, 14, 34, .45);
+    border-bottom-color: rgba(255, 255, 255, .08);
+    backdrop-filter: blur(18px);
+}
+
+.panel-cristal nav[aria-label="Menú rápido"] {
+    background: rgba(9, 14, 34, .78);
+    backdrop-filter: blur(20px);
+}
+
+/* Tarjetas y paneles: cristal esmerilado con un brillo arriba */
+.panel-cristal main .bg-gray-800,
+.panel-cristal main .bg-gray-850 {
+    background: linear-gradient(180deg, rgba(255, 255, 255, .085), rgba(255, 255, 255, .035));
+    border-color: rgba(255, 255, 255, .12);
+    border-radius: 1.5rem;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .12), 0 24px 50px -30px rgba(0, 0, 0, .8);
+    backdrop-filter: blur(18px) saturate(130%);
+}
+
+.panel-cristal main .bg-gray-900 { background: rgba(5, 9, 24, .45); border-color: rgba(255, 255, 255, .1); }
+.panel-cristal main .bg-gray-750, .panel-cristal main .bg-gray-700\/50 { background: rgba(255, 255, 255, .05); }
+.panel-cristal main .border-gray-700, .panel-cristal main .border-gray-600 { border-color: rgba(255, 255, 255, .12); }
+.panel-cristal main .divide-gray-700 > :not(:last-child) { border-color: rgba(255, 255, 255, .08); }
+.panel-cristal main tbody tr { transition: background-color .2s; }
+.panel-cristal main tbody tr:hover { background: rgba(124, 198, 255, .07); }
+
+/* Cápsulas de estado grises: cristal con texto claro */
+.panel-cristal main span.bg-gray-700 { background: rgba(255, 255, 255, .1); border-color: rgba(255, 255, 255, .18); border-radius: 999px; color: #e6ecf7; }
+
+/* Botón principal: blanco con texto marino (el contraste de la referencia); el azul queda para acentos */
+.panel-cristal main .bg-green-600, .panel-cristal main .bg-electrico {
+    background: #fff;
+    color: #0b1a4a;
+    box-shadow: 0 14px 28px -16px rgba(124, 198, 255, .8);
+}
+
+.panel-cristal main .bg-green-600:hover, .panel-cristal main .bg-electrico:hover,
+.panel-cristal main .hover\:bg-green-700:hover, .panel-cristal main .hover\:bg-electrico-claro:hover { background: #dbeeff; color: #0b1a4a; }
+
+/* Portadas de color: azul que pasa a violeta y ámbar en lugar de solo azul */
+.panel-cristal main .bg-gradient-to-br.from-marino-800 {
+    background-image: radial-gradient(28rem 16rem at 100% 0, rgba(255, 145, 64, .55), transparent 70%), linear-gradient(130deg, #1f5eff 0%, #5b3df5 55%, #8b5cf6 100%);
+    box-shadow: 0 30px 60px -30px rgba(91, 61, 245, .8);
+}
+
+/* Títulos de sección con acento ámbar */
+.panel-cristal main .border-electrico { border-color: #ffb020; }

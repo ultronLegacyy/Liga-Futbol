@@ -47,7 +47,7 @@
     $iconos = \App\Support\MenuPanel::ICONOS;
     $rolPanel = $usuarioPanel?->getRoleNames()->first() ?? 'Sin Rol';
 @endphp
-<body class="min-h-screen bg-gray-900 text-gray-100 antialiased md:flex">
+<body class="panel-cristal min-h-screen bg-gray-900 text-gray-100 antialiased md:flex">
     <a href="#contenido" class="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-lg focus:bg-foco focus:px-4 focus:py-3 focus:font-bold focus:text-gray-950">Saltar al contenido</a>
 
     {{-- Menú lateral por área (S7-T02). En el celular se abre desde el menú inferior --}}
