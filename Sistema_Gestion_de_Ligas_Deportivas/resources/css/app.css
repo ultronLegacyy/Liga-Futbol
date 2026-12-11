@@ -78,105 +78,471 @@
 }
 
 /*
- * Rediseño del panel (tema «Cristal nocturno», pedido del PO el 10/12/2026): fondo oscuro con profundidad y manchas
- * de color (azul, violeta y ámbar) en lugar de un solo azul, tarjetas de cristal esmerilado, menú lateral claro
- * sobre oscuro y acentos de contraste. Va sin capa para ganarle a las utilidades: así lo toman las 91 vistas del
- * panel de todos los roles sin reescribirlas. Solo aplica dentro de body.panel-cristal (layouts.admin).
+ * Rediseño del panel, tema «Limpio» (pedido del PO, 10/12/2026: limpio y sin saturar, como su referencia de app,
+ * con los colores de la liga). Fondo crema, tarjetas blancas con borde fino, texto marino y un solo acento oscuro
+ * (marino) para lo importante. Va sin capa para ganarle a las utilidades oscuras que usan las vistas del panel de
+ * todos los roles; solo aplica dentro de body.panel-cristal (layouts.admin) y solo cambia la apariencia.
+ *
+ * «Islas oscuras»: la cancha, la banca, el marcador, los botones de color y las portadas conservan su texto blanco.
  */
 body.panel-cristal {
-    background-color: #070b18;
-    background-image:
-        radial-gradient(42rem 32rem at 8% -6%, rgba(31, 94, 255, .55), transparent 70%),
-        radial-gradient(36rem 30rem at 96% 12%, rgba(139, 92, 246, .38), transparent 70%),
-        radial-gradient(40rem 30rem at 70% 108%, rgba(255, 145, 64, .26), transparent 70%),
-        radial-gradient(30rem 24rem at 20% 90%, rgba(124, 198, 255, .18), transparent 70%),
-        linear-gradient(180deg, #0a1028 0%, #070b18 100%);
-    background-attachment: fixed;
+    --fondo: #f5f3ef;
+    --superficie: #ffffff;
+    --suave: #f7f6f2;
+    --linea: #ebe8e2;
+    --linea-2: #ddd9d1;
+    --tinta: #111a33;
+    --tinta-2: #4a5167;
+    --tinta-3: #8a8fa3;
+    --marino: #0b1a4a;
+    --azul: #1f5eff;
+    background: var(--fondo);
+    color: var(--tinta);
 }
 
-/* Líneas de cancha muy suaves detrás de todo */
+/* Texto: de blanco/gris claro a marino, salvo en las islas oscuras */
+.panel-cristal :is(main, header.sticky) .text-white:not(:is(.cancha-alineacion, [data-cancha-rapida], [data-banca-rapida], .tablero-marcador, .isla-oscura, .bg-gradient-to-br, button, a[class*="bg-"], [class*="bg-red-"], [class*="bg-blue-"], [class*="bg-green-"], [class*="bg-amber-"], [class*="bg-yellow-"], [class*="bg-electrico"], [class*="bg-marino"]) *):not([class*="bg-"]) { color: var(--tinta); }
+.panel-cristal main :is(.text-gray-100, .text-gray-200, .text-gray-300):not(:is(.cancha-alineacion, [data-cancha-rapida], [data-banca-rapida], .tablero-marcador, .isla-oscura, .bg-gradient-to-br) *) { color: var(--tinta-2); }
+.panel-cristal main :is(.text-gray-400, .text-gray-500):not(:is(.cancha-alineacion, [data-cancha-rapida], [data-banca-rapida], .tablero-marcador, .isla-oscura, .bg-gradient-to-br) *) { color: var(--tinta-3); }
+
+/* Colores de aviso legibles sobre claro */
+.panel-cristal main :is(.text-green-300, .text-green-400, .text-blue-300, .text-blue-400, .text-sky-300) { color: #1f4fd1; }
+.panel-cristal main :is(.text-amber-200, .text-amber-300, .text-yellow-300, .text-yellow-400) { color: #9a5b00; }
+.panel-cristal main :is(.text-red-300, .text-red-400) { color: #c02c2c; }
+
+/* Menú lateral blanco; la opción activa es la píldora marino */
+.panel-cristal #menu-lateral { background: var(--superficie); color: var(--tinta); border-right: 1px solid var(--linea); box-shadow: none; }
+.panel-cristal #menu-lateral svg path[fill="#fff"], .panel-cristal header.sticky svg path[fill="#fff"] { fill: var(--marino); }
+.panel-cristal #menu-lateral svg path[fill="#7cc6ff"], .panel-cristal header.sticky svg path[fill="#7cc6ff"] { fill: var(--azul); }
+.panel-cristal #menu-lateral .text-celeste, .panel-cristal #menu-lateral [class*="text-celeste"] { color: var(--tinta-3); }
+.panel-cristal #menu-lateral a.text-gray-200 { color: var(--tinta-2); }
+.panel-cristal #menu-lateral a.text-gray-200:hover { color: var(--tinta); background: var(--suave); }
+.panel-cristal #menu-lateral a[aria-current="page"] { background: var(--marino); color: #fff; box-shadow: none; }
+.panel-cristal #menu-lateral a[aria-current="page"] svg { color: #fff; }
+.panel-cristal #menu-lateral .border-white\/10 { border-color: var(--linea); }
+.panel-cristal #menu-lateral .text-red-300 { color: #c02c2c; }
+.panel-cristal #menu-lateral button:hover { background: #fdf0f0; }
+
+/* Barra superior y menú inferior: del color del fondo, con una sola línea */
+.panel-cristal header.sticky { background: rgba(245, 243, 239, .9); border-bottom: 1px solid var(--linea); backdrop-filter: blur(12px); }
+.panel-cristal header.sticky h1 { font-weight: 700; letter-spacing: -.01em; }
+.panel-cristal header.sticky .text-gray-300 { color: var(--tinta-3); }
+.panel-cristal header.sticky span.rounded-full { background: var(--superficie); border-color: var(--linea-2); color: var(--tinta); }
+.panel-cristal nav[aria-label="Menú rápido"] { background: var(--superficie); border-top: 1px solid var(--linea); }
+.panel-cristal nav[aria-label="Menú rápido"] :is(.text-gray-300, .text-gray-400, .text-white) { color: var(--tinta-2); }
+
+/* Tarjetas: blancas, borde fino y sombra apenas visible */
+.panel-cristal main :is(.bg-gray-800, .bg-gray-850) {
+    background: var(--superficie);
+    border: 1px solid var(--linea);
+    border-radius: 1.25rem;
+    box-shadow: 0 1px 2px rgba(17, 26, 51, .04);
+}
+
+.panel-cristal main :is(.bg-gray-900, .bg-gray-950, .bg-gray-900\/95, .bg-gray-900\/60):not(:is([data-cancha-rapida], [data-banca-rapida]) *) { background: var(--suave); border-color: var(--linea); }
+.panel-cristal main :is(.bg-gray-700, .bg-gray-750, .bg-gray-700\/50, .bg-gray-700\/70):not(button) { background: var(--suave); color: var(--tinta); }
+.panel-cristal main :is(.border-gray-700, .border-gray-600, .border-gray-700\/70) { border-color: var(--linea); }
+.panel-cristal main .divide-y > :not(:last-child) { border-color: var(--linea); }
+
+/* Tablas: encabezado discreto y filas separadas por una línea */
+.panel-cristal main thead { background: transparent; }
+.panel-cristal main thead th { color: var(--tinta-3); font-size: .72rem; font-weight: 600; letter-spacing: .06em; }
+.panel-cristal main tbody tr:hover { background: #faf9f6; }
+
+/* Campos */
+.panel-cristal main :is(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), select, textarea) {
+    background: var(--superficie);
+    border: 1px solid var(--linea-2);
+    border-radius: .75rem;
+    color: var(--tinta);
+}
+
+.panel-cristal main :is(input, select, textarea):focus { border-color: var(--marino); box-shadow: 0 0 0 3px rgba(11, 26, 74, .12); outline: none; }
+
+/* Botones: planos, redondeados; el principal es marino */
+.panel-cristal main :is(button, a)[class*="bg-"] { border-radius: .875rem; font-weight: 600; box-shadow: none; transition: background-color .15s, transform .1s; }
+.panel-cristal main :is(button, a)[class*="bg-"]:active { transform: scale(.98); }
+.panel-cristal main :is(.bg-green-600, .bg-electrico) { background: var(--marino); color: #fff; }
+.panel-cristal main :is(.bg-green-600, .bg-electrico):hover, .panel-cristal main :is(.hover\:bg-green-700, .hover\:bg-electrico-claro):hover { background: #1a2b66; color: #fff; }
+.panel-cristal main button:is(.bg-gray-700, .bg-gray-600) { background: var(--superficie); border: 1px solid var(--linea-2); color: var(--tinta); }
+.panel-cristal main button:is(.bg-gray-700, .bg-gray-600):hover { background: var(--suave); }
+.panel-cristal main .bg-celeste { background: #e8edfb; color: var(--marino); }
+
+/* Portadas de color: un solo bloque marino, sin degradados */
+.panel-cristal main .bg-gradient-to-br.from-marino-800 { background: var(--marino); box-shadow: none; }
+.panel-cristal main .border-electrico { border-color: var(--marino); }
+
+/* Cápsulas de estado: tonos pastel con texto del color (las marca el script de layouts.admin) */
+.panel-cristal main .estado-verde { background: #e7f6ee !important; border-color: #c9ead7 !important; color: #157347 !important; border-radius: 999px; }
+.panel-cristal main .estado-rojo { background: #fdeeee !important; border-color: #f6cfcf !important; color: #b42323 !important; border-radius: 999px; }
+.panel-cristal main .estado-ambar { background: #fff5e0 !important; border-color: #f6e2b5 !important; color: #94560a !important; border-radius: 999px; }
+.panel-cristal main .estado-azul { background: #eaf0ff !important; border-color: #d3defc !important; color: #1f3fb0 !important; border-radius: 999px; }
+.panel-cristal main [class*="estado-"]::before { content: ""; display: inline-block; width: .4rem; height: .4rem; margin-right: .35rem; border-radius: 50%; background: currentColor; vertical-align: .1em; }
+
+/* Componentes del rediseño */
+.panel-eyebrow { color: var(--tinta-3); font-size: .8rem; font-weight: 500; }
+.panel-titulo { color: var(--tinta); font-size: 1.75rem; font-weight: 700; letter-spacing: -.02em; line-height: 1.15; }
+.panel-subtitulo { color: var(--tinta-3); font-size: .9rem; }
+
+.chip-dato {
+    display: inline-flex;
+    align-items: center;
+    gap: .4rem;
+    padding: .35rem .75rem;
+    border-radius: 999px;
+    background: var(--superficie);
+    border: 1px solid var(--linea);
+    color: var(--tinta-2);
+    font-size: .8rem;
+}
+
+.chip-dato svg { width: .9rem; height: .9rem; color: var(--tinta-3); }
+
+.filtro-segmentos { display: flex; flex-wrap: wrap; gap: .25rem; width: fit-content; max-width: 100%; padding: .25rem; border-radius: 999px; background: #ecebe6; }
+.filtro-segmentos a { padding: .5rem 1rem; border-radius: 999px; color: var(--tinta-2); font-size: .85rem; font-weight: 500; }
+.filtro-segmentos a:hover { color: var(--tinta); }
+.filtro-segmentos a.activo { background: var(--marino); color: #fff; }
+
+.tarjeta-torneo { padding: 1.25rem; border-radius: 1.25rem; background: var(--superficie); border: 1px solid var(--linea); transition: border-color .15s; }
+.tarjeta-torneo:hover { border-color: var(--linea-2); }
+.tarjeta-torneo { --tono: #1f5eff; }
+.tarjeta-torneo.tipo-copa { --tono: #d98b00; }
+.tarjeta-torneo.tipo-especial { --tono: #7c4ddb; }
+.etiqueta-tipo { display: inline-flex; align-items: center; gap: .4rem; color: var(--tinta-3); font-size: .78rem; }
+.etiqueta-tipo::before { content: ""; width: .5rem; height: .5rem; border-radius: 50%; background: var(--tono); }
+
+.barra-avance { height: .35rem; border-radius: 999px; background: #efede8; overflow: hidden; }
+.barra-avance span { display: block; height: 100%; border-radius: inherit; background: var(--marino); }
+
+.boton-primario, .boton-secundario, .boton-fantasma { display: inline-flex; align-items: center; justify-content: center; gap: .45rem; min-height: 2.75rem; padding: .6rem 1.1rem; border-radius: .875rem; font-size: .875rem; font-weight: 600; transition: background-color .15s; }
+.boton-primario { background: var(--marino); color: #fff; }
+.boton-primario:hover { background: #1a2b66; }
+.boton-secundario { background: var(--superficie); color: var(--tinta); border: 1px solid var(--linea-2); }
+.boton-secundario:hover, .boton-fantasma:hover { background: var(--suave); }
+.boton-fantasma { color: var(--tinta-2); }
+
+.vacio-ilustrado { display: flex; flex-direction: column; align-items: center; gap: .6rem; padding: 3rem 1rem; border-radius: 1.25rem; border: 1px dashed var(--linea-2); color: var(--tinta-3); text-align: center; }
+
+/* Marcador: la única pieza oscura de la pantalla, como la tarjeta destacada de la referencia */
+.tablero-marcador { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 1rem; padding: 1.5rem 1rem; border-radius: 1.25rem; background: var(--marino); color: #fff; }
+.tablero-marcador .equipo { display: flex; flex-direction: column; align-items: center; gap: .5rem; text-align: center; font-size: .9rem; font-weight: 600; }
+.tablero-marcador .cifras { font-size: clamp(2.5rem, 6vw, 3.75rem); font-weight: 700; letter-spacing: -.02em; line-height: 1; font-variant-numeric: tabular-nums; }
+
+/*
+ * Tercera pasada (PO: «limpio pero profesional, no de borrador»): superficies neutras por capas, tipografía de
+ * interfaz más fina, filas de tabla con monograma, números en cápsula y acciones como botones pequeños.
+ */
+body.panel-cristal {
+    --fondo: #f6f5f2;
+    font-family: "Inter", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+    font-size: 15px;
+    letter-spacing: -.005em;
+    -webkit-font-smoothing: antialiased;
+}
+
+.panel-cristal main { padding: 1.75rem clamp(1rem, 3vw, 2.5rem) 3rem; }
+.panel-cristal main h2 { letter-spacing: -.02em; }
+.panel-cristal main h2.text-xl, .panel-cristal main h2.text-2xl { font-size: 1.375rem; font-weight: 650; }
+.panel-cristal main h3 { letter-spacing: -.01em; font-weight: 600; }
+
+/* Menú lateral del mismo tono que la página; la opción activa se levanta como tarjeta */
+.panel-cristal #menu-lateral { background: var(--fondo); }
+.panel-cristal #menu-lateral nav a, .panel-cristal #menu-lateral > div a, .panel-cristal #menu-lateral form button { min-height: 2.5rem; border-radius: .625rem; font-size: .9rem; font-weight: 500; }
+.panel-cristal #menu-lateral a.text-gray-200:hover { background: #ecebe7; }
+.panel-cristal #menu-lateral a[aria-current="page"] { background: #fff; color: var(--tinta); font-weight: 600; box-shadow: 0 1px 2px rgba(17, 26, 51, .06), 0 0 0 1px var(--linea); }
+.panel-cristal #menu-lateral a[aria-current="page"] svg { color: var(--azul); }
+.panel-cristal #menu-lateral nav p { font-size: .68rem; letter-spacing: .12em; color: #a3a7b6; }
+
+.panel-cristal header.sticky { background: rgba(246, 245, 242, .85); }
+.panel-cristal header.sticky h1 { font-size: 1rem; font-weight: 600; }
+.panel-cristal header.sticky span.rounded-full { font-size: .75rem; font-weight: 500; }
+
+/* Tarjetas: borde y una sombra de dos capas, muy leve */
+.panel-cristal main :is(.bg-gray-800, .bg-gray-850) { border-radius: 1rem; box-shadow: 0 1px 2px rgba(17, 26, 51, .04), 0 8px 24px -16px rgba(17, 26, 51, .12); }
+.panel-cristal main :is(.bg-gray-800, .bg-gray-850) :is(.bg-gray-800, .bg-gray-850) { box-shadow: none; }
+
+/* Tablas: encabezado gris tenue, letras normales, filas cómodas */
+.panel-cristal main table { font-size: .875rem; }
+.panel-cristal main thead { background: #fafaf8; border-bottom: 1px solid var(--linea); }
+.panel-cristal main thead th { text-transform: none; font-size: .78rem; font-weight: 500; letter-spacing: 0; color: var(--tinta-3); padding-top: .7rem; padding-bottom: .7rem; }
+.panel-cristal main tbody td { padding-top: .8rem; padding-bottom: .8rem; vertical-align: middle; }
+.panel-cristal main tbody td:first-child { font-weight: 500; color: var(--tinta); }
+
+.monograma {
+    display: inline-grid;
+    place-items: center;
+    flex: none;
+    width: 1.875rem;
+    height: 1.875rem;
+    margin-right: .7rem;
+    border-radius: .55rem;
+    background: hsl(var(--h) 70% 93%);
+    color: hsl(var(--h) 45% 32%);
+    font-size: .7rem;
+    font-weight: 700;
+    letter-spacing: .02em;
+    vertical-align: middle;
+}
+
+.celda-monograma { white-space: nowrap; }
+
+.cifra {
+    display: inline-flex;
+    justify-content: center;
+    min-width: 1.75rem;
+    padding: .1rem .45rem;
+    border-radius: .4rem;
+    background: #f1f0ec;
+    color: var(--tinta);
+    font-size: .8rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+.panel-cristal main a.accion-fila {
+    display: inline-flex;
+    align-items: center;
+    gap: .3rem;
+    padding: .35rem .7rem;
+    border: 1px solid var(--linea-2);
+    border-radius: .55rem;
+    background: #fff;
+    color: var(--tinta);
+    font-size: .8rem;
+    font-weight: 500;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: background-color .15s, border-color .15s;
+}
+
+.panel-cristal main a.accion-fila::after { content: "›"; color: var(--tinta-3); font-size: 1rem; line-height: 1; }
+.panel-cristal main a.accion-fila:hover { background: var(--suave); border-color: #cfcac0; }
+
+/*
+ * Cuarta pasada (referencia del PO: app clara, azul grisáceo, tarjetas blancas muy redondeadas con sombra suave,
+ * una tarjeta marino destacada, tarjetas tenues con divisiones e íconos en círculo, botones píldora con flecha).
+ */
+body.panel-cristal {
+    --fondo: #eef0f5;
+    --suave: #f4f6fa;
+    --linea: #e6e9f0;
+    --linea-2: #d7dce7;
+    --tinta: #0f1b3d;
+    --tinta-2: #4b5575;
+    --tinta-3: #8b93ab;
+    --marino: #0f2350;
+    --tinte: #e7eefb;
+    --sombra: 0 14px 34px -20px rgba(15, 35, 80, .28);
+}
+
+/* Sin letra condensada cursiva dentro del panel: títulos sobrios y limpios */
+.panel-cristal main .display { font-family: inherit; font-style: normal; font-stretch: normal; text-transform: none; font-weight: 650; letter-spacing: -.025em; line-height: 1.1; }
+.panel-cristal main h2.display:not(#saludo) { font-size: 1.15rem; font-weight: 600; letter-spacing: -.01em; color: var(--tinta); }
+.panel-cristal main .border-electrico { border: 0; padding: 0; }
+.panel-cristal main #saludo { font-size: clamp(1.75rem, 3vw, 2.4rem); }
+
+/* Menú: la opción activa es una píldora marino, como la barra de la referencia */
+.panel-cristal #menu-lateral a[aria-current="page"] { background: var(--marino); color: #fff; box-shadow: 0 10px 22px -12px rgba(15, 35, 80, .6); border-radius: 999px; }
+.panel-cristal #menu-lateral a[aria-current="page"] svg { color: #fff; }
+.panel-cristal #menu-lateral nav a, .panel-cristal #menu-lateral > div a { border-radius: 999px; }
+
+/* Tarjetas: blancas, muy redondeadas, sin borde marcado y con sombra suave */
+.panel-cristal main :is(.bg-gray-800, .bg-gray-850), .panel-cristal .tarjeta-torneo {
+    border: 1px solid rgba(15, 35, 80, .04);
+    border-radius: 1.5rem;
+    box-shadow: var(--sombra);
+}
+
+/* Tarjeta destacada: marino profundo con las líneas de una cancha como ilustración */
+.panel-cristal main .bg-gradient-to-br.from-marino-800 {
+    border-radius: 1.75rem;
+    background:
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 260' fill='none' stroke='%23ffffff' stroke-opacity='.12' stroke-width='2'%3E%3Crect x='20' y='20' width='360' height='220' rx='6'/%3E%3Cpath d='M200 20v220'/%3E%3Ccircle cx='200' cy='130' r='46'/%3E%3Crect x='20' y='80' width='56' height='100'/%3E%3Crect x='324' y='80' width='56' height='100'/%3E%3C/svg%3E") right -40px center / auto 120% no-repeat,
+        radial-gradient(30rem 18rem at 85% 0%, rgba(124, 198, 255, .28), transparent 70%),
+        linear-gradient(135deg, #0f2350 0%, #183a80 100%);
+    box-shadow: 0 24px 48px -26px rgba(15, 35, 80, .8);
+}
+
+.panel-cristal main .bg-gradient-to-br.from-marino-800 > .absolute[aria-hidden="true"] { display: none; }
+.panel-cristal main .bg-gradient-to-br .text-celeste { color: #a9c8ff; }
+
+/* Inicio: ícono en círculo tenue y una flecha en círculo a la derecha */
+.panel-cristal main li > a.group { position: relative; align-items: center; padding-right: 4rem; }
+.panel-cristal main li > a.group > span:first-child { border-radius: 999px; background: var(--tinte); color: #2453c7; }
+.panel-cristal main li > a.group::after {
+    content: "→";
+    position: absolute;
+    right: 1.1rem;
+    top: 50%;
+    display: grid;
+    place-items: center;
+    width: 2.1rem;
+    height: 2.1rem;
+    margin-top: -1.05rem;
+    border-radius: 999px;
+    background: var(--suave);
+    color: var(--marino);
+    font-size: .95rem;
+    transition: background-color .15s, color .15s;
+}
+
+.panel-cristal main li > a.group:hover { transform: translateY(-2px); border-color: transparent; box-shadow: 0 20px 40px -22px rgba(15, 35, 80, .4); }
+.panel-cristal main li > a.group:hover::after { background: var(--marino); color: #fff; }
+
+/* Mis partidos: franja del marcador en azul tenue y botón píldora marino con flecha */
+.panel-cristal main li .bg-gray-750 { background: linear-gradient(180deg, var(--tinte), #f3f6fd); }
+.panel-cristal main a.min-h-14 {
+    justify-content: space-between;
+    padding: .4rem .45rem .4rem 1.4rem;
+    min-height: 3.4rem;
+    border: 0;
+    border-radius: 999px;
+    background: linear-gradient(135deg, #0f2350, #1d3f86);
+    color: #fff;
+    font-weight: 600;
+    box-shadow: 0 14px 28px -16px rgba(15, 35, 80, .7);
+}
+
+.panel-cristal main a.min-h-14::after { content: "→"; display: grid; place-items: center; width: 2.6rem; height: 2.6rem; border-radius: 999px; background: #fff; color: var(--marino); }
+.panel-cristal main a.min-h-14:hover { background: linear-gradient(135deg, #16306a, #2550a8); color: #fff; }
+
+/* Botones principales en píldora marino */
+.panel-cristal main :is(.bg-green-600, .bg-electrico), .boton-primario { border-radius: 999px; background: linear-gradient(135deg, #0f2350, #1d3f86); }
+.panel-cristal .tarjeta-torneo .boton-secundario { border: 0; border-radius: 999px; padding: .35rem .4rem .35rem 1.1rem; background: var(--marino); color: #fff; gap: .75rem; }
+.panel-cristal .tarjeta-torneo .boton-secundario::after { content: "→"; display: grid; place-items: center; width: 1.9rem; height: 1.9rem; border-radius: 999px; background: #fff; color: var(--marino); }
+.panel-cristal .tarjeta-torneo .barra-avance span { background: linear-gradient(90deg, #1d3f86, #5b8cff); }
+.filtro-segmentos { background: #fff; box-shadow: var(--sombra); }
+
+/* Resumen tenue con divisiones (como «Health Overview») */
+.resumen-tinte {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: 1.1rem .5rem;
+    border-radius: 1.5rem;
+    background: linear-gradient(135deg, #e3ecfd, #eef3fd);
+    border: 1px solid #d9e4fb;
+}
+
+@media (min-width: 640px) { .resumen-tinte { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.resumen-tinte > div { padding: .25rem 1.1rem; border-left: 1px solid #cfdcf6; }
+.resumen-tinte > div:first-child { border-left: 0; }
+.resumen-tinte dt { color: var(--tinta-2); font-size: .78rem; }
+.resumen-tinte dd { margin-top: .35rem; color: var(--tinta); font-size: 1.75rem; font-weight: 650; line-height: 1; letter-spacing: -.02em; }
+.resumen-tinte span { color: var(--tinta-3); font-size: .72rem; }
+.panel-eyebrow { color: #2453c7; font-weight: 600; }
+.tablero-marcador { background: linear-gradient(135deg, #0f2350, #1d3f86); border-radius: 1.5rem; }
+/* Tarjetas que son enlaces (Inicio): su título blanco pasa a marino */
+.panel-cristal main a:is(.bg-gray-800, .bg-gray-850) .text-white { color: var(--tinta); font-size: 1rem; }
+.panel-cristal main a:is(.bg-gray-800, .bg-gray-850) .text-gray-300 { color: var(--tinta-3); }
+
+/*
+ * Quinta pasada (PO, para proyectar): menú lateral marino separado del fondo claro, silueta de cancha de fondo,
+ * más contraste en los textos y fondos translúcidos oscuros convertidos en tarjetas tenues legibles.
+ */
+body.panel-cristal { --tinta: #0b1633; --tinta-2: #343f5e; --tinta-3: #5d6681; background: #e9edf5; }
+
+/* Silueta de la cancha, fija detrás del contenido */
 body.panel-cristal::before {
     content: "";
     position: fixed;
-    inset: 4vh 3vw;
-    z-index: -1;
-    border: 2px solid rgba(255, 255, 255, .05);
-    border-radius: 18px;
-    background:
-        radial-gradient(circle at 50% 50%, transparent 0 110px, rgba(255, 255, 255, .05) 111px 113px, transparent 114px),
-        linear-gradient(90deg, transparent calc(50% - 1px), rgba(255, 255, 255, .05) calc(50% - 1px) calc(50% + 1px), transparent calc(50% + 1px));
+    inset: 5vh 3vw 5vh calc(16rem + 3vw);
+    z-index: 0;
     pointer-events: none;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1000 640' fill='none' stroke='%230f2350' stroke-opacity='.07' stroke-width='3'%3E%3Crect x='10' y='10' width='980' height='620' rx='14'/%3E%3Cpath d='M500 10v620'/%3E%3Ccircle cx='500' cy='320' r='95'/%3E%3Ccircle cx='500' cy='320' r='5' fill='%230f2350' fill-opacity='.07'/%3E%3Crect x='10' y='170' width='150' height='300'/%3E%3Crect x='10' y='250' width='55' height='140'/%3E%3Crect x='840' y='170' width='150' height='300'/%3E%3Crect x='935' y='250' width='55' height='140'/%3E%3Cpath d='M160 260a70 70 0 0 1 0 120M840 260a70 70 0 0 0 0 120'/%3E%3C/svg%3E") center / contain no-repeat;
 }
+@media (max-width: 767px) { body.panel-cristal::before { inset: 10vh 4vw; } }
+.panel-cristal > div.flex-col { position: relative; z-index: 1; }
 
-/* Menú lateral: cristal oscuro y la opción activa en blanco con texto marino (contraste) */
-.panel-cristal #menu-lateral {
-    background: rgba(9, 14, 34, .62);
-    border-right: 1px solid rgba(255, 255, 255, .08);
-    backdrop-filter: blur(22px) saturate(140%);
-}
-
-.panel-cristal #menu-lateral a[aria-current="page"] {
-    background: #fff;
-    color: #0b1a4a;
-    box-shadow: 0 14px 30px -14px rgba(124, 198, 255, .7);
-}
-
+/* Menú lateral marino: división clara con el contenido */
+.panel-cristal #menu-lateral { background: linear-gradient(180deg, #0f2350 0%, #0b1a3e 100%); color: #fff; border-right: 0; box-shadow: 8px 0 30px -18px rgba(15, 35, 80, .6); }
+.panel-cristal #menu-lateral svg path[fill="#fff"] { fill: #fff; }
+.panel-cristal #menu-lateral svg path[fill="#7cc6ff"] { fill: #7cc6ff; }
+.panel-cristal #menu-lateral .display { color: #fff; }
+.panel-cristal #menu-lateral [class*="text-celeste"], .panel-cristal #menu-lateral nav p { color: #8fb4ff; }
+.panel-cristal #menu-lateral a.text-gray-200 { color: rgba(255, 255, 255, .82); }
+.panel-cristal #menu-lateral a.text-gray-200:hover { color: #fff; background: rgba(255, 255, 255, .08); }
+.panel-cristal #menu-lateral a[aria-current="page"] { background: #fff; color: #0f2350; box-shadow: 0 10px 24px -12px rgba(0, 0, 0, .5); }
 .panel-cristal #menu-lateral a[aria-current="page"] svg { color: #1f5eff; }
+.panel-cristal #menu-lateral .border-white\/10 { border-color: rgba(255, 255, 255, .1); }
+.panel-cristal #menu-lateral .text-red-300 { color: #ff9b9b; }
+.panel-cristal #menu-lateral button:hover { background: rgba(255, 120, 120, .1); }
 
-/* Barra superior y menú inferior: cristal */
-.panel-cristal header.sticky {
-    background: rgba(9, 14, 34, .45);
-    border-bottom-color: rgba(255, 255, 255, .08);
-    backdrop-filter: blur(18px);
+/* Barra superior blanca sobre el fondo, con el nombre legible */
+.panel-cristal header.sticky { background: rgba(255, 255, 255, .85); }
+.panel-cristal header.sticky .text-gray-300 { color: var(--tinta-2); }
+.panel-cristal header.sticky span.rounded-full { background: #0f2350; border-color: #0f2350; color: #fff; }
+
+/* Fondos translúcidos oscuros (bg-gray-900/50 y similares): tarjetas tenues legibles */
+.panel-cristal main :is([class^="bg-gray-700/"], [class*=" bg-gray-700/"], [class^="bg-gray-750/"], [class*=" bg-gray-750/"], [class^="bg-gray-800/"], [class*=" bg-gray-800/"], [class^="bg-gray-900/"], [class*=" bg-gray-900/"], [class^="bg-gray-950/"], [class*=" bg-gray-950/"]):not(tr):not(:is([data-cancha-rapida], [data-banca-rapida], .cancha-alineacion) *):not(:is([data-cancha-rapida], [data-banca-rapida])) {
+    background: #f3f6fc;
+    border-color: #e1e7f3;
+    color: var(--tinta);
 }
 
-.panel-cristal nav[aria-label="Menú rápido"] {
-    background: rgba(9, 14, 34, .78);
-    backdrop-filter: blur(20px);
-}
+/* Datos (dt/dd): etiqueta pequeña marino tenue y valor fuerte */
+.panel-cristal main dt { color: var(--tinta-3); font-size: .78rem; font-weight: 600; letter-spacing: .01em; }
+.panel-cristal main dd { color: var(--tinta); font-weight: 600; }
+.panel-cristal main dl > div:is([class*="rounded"]) { position: relative; padding-left: 1.15rem; }
+.panel-cristal main dl > div:is([class*="rounded"])::before { content: ""; position: absolute; left: .55rem; top: 1rem; bottom: 1rem; width: 3px; border-radius: 3px; background: linear-gradient(180deg, #1f5eff, #7cc6ff); }
 
-/* Tarjetas y paneles: cristal esmerilado con un brillo arriba */
-.panel-cristal main .bg-gray-800,
-.panel-cristal main .bg-gray-850 {
-    background: linear-gradient(180deg, rgba(255, 255, 255, .085), rgba(255, 255, 255, .035));
-    border-color: rgba(255, 255, 255, .12);
-    border-radius: 1.5rem;
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .12), 0 24px 50px -30px rgba(0, 0, 0, .8);
-    backdrop-filter: blur(18px) saturate(130%);
-}
+/* Enlaces de texto legibles y con subrayado al pasar */
+.panel-cristal main a:not([class*="bg-"]):not([class*="boton-"]):not(.accion-fila):not(.group):not(.min-h-14).text-gray-300,
+.panel-cristal main a:not([class*="bg-"]):not([class*="boton-"]):not(.accion-fila):not(.group):not(.min-h-14).text-gray-400 { color: #2453c7; font-weight: 600; }
 
-.panel-cristal main .bg-gray-900 { background: rgba(5, 9, 24, .45); border-color: rgba(255, 255, 255, .1); }
-.panel-cristal main .bg-gray-750, .panel-cristal main .bg-gray-700\/50 { background: rgba(255, 255, 255, .05); }
-.panel-cristal main .border-gray-700, .panel-cristal main .border-gray-600 { border-color: rgba(255, 255, 255, .12); }
-.panel-cristal main .divide-gray-700 > :not(:last-child) { border-color: rgba(255, 255, 255, .08); }
-.panel-cristal main tbody tr { transition: background-color .2s; }
-.panel-cristal main tbody tr:hover { background: rgba(124, 198, 255, .07); }
+/* Títulos de sección con un acento corto */
+.panel-cristal main h2.display:not(#saludo)::after { content: ""; display: block; width: 2rem; height: 3px; margin-top: .45rem; border-radius: 3px; background: #1f5eff; }
 
-/* Cápsulas de estado grises: cristal con texto claro */
-.panel-cristal main span.bg-gray-700 { background: rgba(255, 255, 255, .1); border-color: rgba(255, 255, 255, .18); border-radius: 999px; color: #e6ecf7; }
+/* Reloj del partido simulado (captura del árbitro) */
+.reloj-partido { display: grid; gap: .85rem; justify-items: center; padding: 1.1rem 1rem 1.2rem; border-radius: 1.25rem; background: #f3f6fc; border: 1px solid #e1e7f3; }
+.reloj-cifra { display: flex; align-items: baseline; gap: .75rem; }
+.reloj-cifra #minuto-actual { color: #0b1633; font-size: 2.6rem; font-weight: 700; letter-spacing: -.03em; font-variant-numeric: tabular-nums; line-height: 1; }
+.reloj-etapa { display: inline-flex; align-items: center; gap: .4rem; padding: .25rem .7rem; border-radius: 999px; background: #fff; border: 1px solid #e1e7f3; color: #343f5e; font-size: .8rem; font-weight: 600; }
+.reloj-partido.en-juego .reloj-etapa::before { content: ""; width: .5rem; height: .5rem; border-radius: 50%; background: #16a34a; animation: latido 1.2s ease-in-out infinite; }
+@keyframes latido { 50% { opacity: .25; } }
+.reloj-barra { position: relative; width: min(100%, 32rem); height: .45rem; border-radius: 999px; background: #dfe6f3; overflow: hidden; }
+.reloj-barra span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #0f2350, #3b7bff); transition: width .9s linear; }
+.reloj-barra i { position: absolute; left: 50%; top: 0; bottom: 0; width: 2px; background: #fff; }
+.reloj-botones { display: flex; flex-wrap: wrap; justify-content: center; gap: .5rem; }
+.reloj-boton { display: inline-flex; align-items: center; gap: .5rem; min-height: 2.75rem; padding: .55rem 1.15rem; border-radius: 999px; background: #fff; border: 1px solid #d7dce7; color: #0b1633; font-size: .9rem; font-weight: 600; transition: background-color .15s, transform .1s; }
+.reloj-boton:hover { background: #f4f6fa; }
+.reloj-boton:active { transform: scale(.97); }
+.reloj-boton.principal { border: 0; background: linear-gradient(135deg, #0f2350, #1d3f86); color: #fff; box-shadow: 0 12px 24px -14px rgba(15, 35, 80, .7); }
+.reloj-boton.peligro { border: 0; background: #c0262d; color: #fff; }
+.reloj-enlace { padding: .35rem .5rem; color: #5d6681; font-size: .82rem; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.reloj-enlace.peligro { color: #c0262d; }
+.reloj-enlace:disabled { opacity: .5; text-decoration: none; }
 
-/* Botón principal: blanco con texto marino (el contraste de la referencia); el azul queda para acentos */
-.panel-cristal main .bg-green-600, .panel-cristal main .bg-electrico {
-    background: #fff;
-    color: #0b1a4a;
-    box-shadow: 0 14px 28px -16px rgba(124, 198, 255, .8);
-}
-
-.panel-cristal main .bg-green-600:hover, .panel-cristal main .bg-electrico:hover,
-.panel-cristal main .hover\:bg-green-700:hover, .panel-cristal main .hover\:bg-electrico-claro:hover { background: #dbeeff; color: #0b1a4a; }
-
-/* Portadas de color: azul que pasa a violeta y ámbar en lugar de solo azul */
-.panel-cristal main .bg-gradient-to-br.from-marino-800 {
-    background-image: radial-gradient(28rem 16rem at 100% 0, rgba(255, 145, 64, .55), transparent 70%), linear-gradient(130deg, #1f5eff 0%, #5b3df5 55%, #8b5cf6 100%);
-    box-shadow: 0 30px 60px -30px rgba(91, 61, 245, .8);
-}
-
-/* Títulos de sección con acento ámbar */
-.panel-cristal main .border-electrico { border-color: #ffb020; }
-
-/* Cápsulas de estado con color según su significado (las marca el script de layouts.admin) */
-.panel-cristal main .estado-verde { background: rgba(16, 185, 129, .18) !important; border-color: rgba(52, 211, 153, .45) !important; color: #6ee7b7 !important; border-radius: 999px; }
-.panel-cristal main .estado-rojo { background: rgba(239, 68, 68, .18) !important; border-color: rgba(248, 113, 113, .45) !important; color: #fca5a5 !important; border-radius: 999px; }
-.panel-cristal main .estado-ambar { background: rgba(245, 158, 11, .18) !important; border-color: rgba(251, 191, 36, .45) !important; color: #fcd34d !important; border-radius: 999px; }
-.panel-cristal main .estado-azul { background: rgba(124, 198, 255, .16) !important; border-color: rgba(124, 198, 255, .45) !important; color: #bfe3ff !important; border-radius: 999px; }
-.panel-cristal main [class*="estado-"]::before { content: ""; display: inline-block; width: .45rem; height: .45rem; margin-right: .4rem; border-radius: 50%; background: currentColor; vertical-align: .08em; }
+/* Hoja de acciones del jugador: tarjeta con cabecera y mosaico de acciones con ícono */
+.hoja-tarjeta { max-width: 48rem; margin: 0 auto; padding: 1rem; border-radius: 1.5rem; background: #fff; border: 1px solid #e6e9f0; box-shadow: 0 24px 50px -24px rgba(15, 35, 80, .45); }
+.hoja-cabeza { display: flex; align-items: center; gap: .85rem; padding-bottom: .9rem; margin-bottom: .9rem; border-bottom: 1px solid #edf0f5; }
+.hoja-dorsal { display: grid; place-items: center; flex: none; width: 3rem; height: 3rem; border-radius: .9rem; color: #fff; font-size: 1.2rem; font-weight: 800; font-style: italic; box-shadow: inset 0 -3px 0 rgba(0, 0, 0, .18); }
+.hoja-nombre { color: #0b1633; font-size: 1.05rem; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hoja-minuto { color: #5d6681; font-size: .82rem; }
+.hoja-cerrar { display: grid; place-items: center; flex: none; width: 2.5rem; height: 2.5rem; border-radius: 999px; background: #f1f3f8; color: #343f5e; }
+.hoja-cerrar:hover { background: #e4e8f1; }
+.hoja-acciones { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .6rem; }
+@media (min-width: 768px) { .hoja-acciones { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+.accion-tile { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .45rem; min-height: 5.5rem; padding: .7rem .4rem; border-radius: 1.1rem; background: var(--fondo-tile); border: 1px solid var(--borde-tile); color: var(--texto-tile); font-size: .82rem; font-weight: 600; text-align: center; transition: transform .12s, box-shadow .15s; }
+.accion-tile:hover { transform: translateY(-2px); box-shadow: 0 12px 22px -14px var(--sombra-tile); }
+.accion-tile:active { transform: scale(.97); }
+.accion-icono { display: grid; place-items: center; width: 2.4rem; height: 2.4rem; border-radius: 999px; background: #fff; color: var(--texto-tile); font-size: 1.15rem; font-weight: 800; box-shadow: 0 4px 10px -6px var(--sombra-tile); }
+.tono-gol { --fondo-tile: #e9f0ff; --borde-tile: #cfdcff; --texto-tile: #1b47c2; --sombra-tile: rgba(31, 94, 255, .6); }
+.tono-amarilla { --fondo-tile: #fff7db; --borde-tile: #f5e3a3; --texto-tile: #8a5a00; --sombra-tile: rgba(234, 179, 8, .6); }
+.tono-roja { --fondo-tile: #fdeced; --borde-tile: #f6cdd0; --texto-tile: #b42323; --sombra-tile: rgba(220, 38, 38, .55); }
+.tono-autogol { --fondo-tile: #f1f2f6; --borde-tile: #dfe2ea; --texto-tile: #343f5e; --sombra-tile: rgba(52, 63, 94, .45); }
+.tono-capitan { --fondo-tile: #fff1e0; --borde-tile: #f7dbb7; --texto-tile: #a1530b; --sombra-tile: rgba(255, 145, 64, .55); }
+.tono-banca { --fondo-tile: #eef3f9; --borde-tile: #dbe3ee; --texto-tile: #2f4a6b; --sombra-tile: rgba(47, 74, 107, .45); }
+.tarjeta-mini { display: block; width: .8rem; height: 1.1rem; border-radius: .15rem; transform: rotate(8deg); }
+.tarjeta-mini.amarilla { background: #facc15; }
+.tarjeta-mini.roja { background: #dc2626; }
+.hoja-anular { margin-top: .9rem; padding-top: .9rem; border-top: 1px solid #edf0f5; }
+.hoja-anular-titulo { color: #5d6681; font-size: .78rem; font-weight: 600; }
+.hoja-goles { margin-top: .4rem; display: grid; gap: .35rem; }
+.hoja-goles li { display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: .45rem .75rem; border-radius: .75rem; background: #f3f6fc; color: #0b1633; font-size: .88rem; font-weight: 600; }
+.hoja-anular-form { display: grid; gap: .5rem; margin-top: .75rem; }
+.aviso-rapido { padding: .7rem 1rem; border-radius: 1rem; background: #e7f6ee; border: 1px solid #c9ead7; color: #12643d; font-size: .9rem; font-weight: 600; }
+.aviso-rapido.error { background: #fdeeee; border-color: #f6cfcf; color: #a61f1f; }
+.contador-cancha { position: absolute; left: .6rem; top: .6rem; z-index: 2; padding: .2rem .6rem; border-radius: 999px; background: rgba(6, 30, 14, .55); color: #fff; font-size: .72rem; font-weight: 700; }
+.contador-cancha.incompleto { background: #b91c1c; }
+.hoja-nota { margin-bottom: .75rem; padding: .55rem .8rem; border-radius: .8rem; background: #fff7e6; border: 1px solid #f5e1b3; color: #7a4b00; font-size: .85rem; font-weight: 600; }
+.hoja-acciones [hidden] { display: none; }

@@ -12,13 +12,15 @@
     $listo = ! $faltanFirmas && $hallazgos === [];
 @endphp
 
-<div class="max-w-3xl space-y-6" id="cierre-cedula" data-usuario="{{ auth()->id() }}" data-partido="{{ $partido->id }}">
+<div class="mx-auto max-w-6xl space-y-6" id="cierre-cedula" data-usuario="{{ auth()->id() }}" data-partido="{{ $partido->id }}">
     <div>
-        <h2 class="text-xl font-bold text-white">{{ $partido->local?->nombre }} vs. {{ $partido->visitante?->nombre }}</h2>
-        <p class="text-sm text-gray-400">
-            Partido {{ $partido->id }} · {{ $partido->fecha_partido?->format('d/m/Y') ?? 'Sin fecha' }} · {{ $partido->cancha?->nombre ?? 'Sin cancha' }}
-        </p>
-        <a href="{{ route('cedulas.show', $partido) }}" class="inline-block mt-2 text-sm text-gray-300 underline">Volver a la captura</a>
+        <p class="panel-eyebrow">Firmas y cierre · Partido {{ $partido->id }}</p>
+        <h2 class="panel-titulo mt-1">{{ $partido->local?->nombre }} vs. {{ $partido->visitante?->nombre }}</h2>
+        <div class="mt-4 flex flex-wrap items-center gap-2">
+            <span class="chip-dato">{{ $partido->fecha_partido?->format('d/m/Y') ?? 'Sin fecha' }}</span>
+            <span class="chip-dato">{{ $partido->cancha?->nombre ?? 'Sin cancha' }}</span>
+            <a href="{{ route('cedulas.show', $partido) }}" class="boton-fantasma">← Volver a la captura</a>
+        </div>
     </div>
 
     @if (session('success'))
@@ -43,16 +45,11 @@
     <section aria-labelledby="titulo-resumen" class="bg-gray-800 border border-gray-700 rounded-xl p-4 space-y-4">
         <h3 id="titulo-resumen" class="text-lg font-semibold text-white">Resumen</h3>
 
-        <dl class="grid grid-cols-2 gap-4 text-center">
-            <div class="bg-gray-900 rounded-lg p-3">
-                <dt class="text-sm text-gray-400">{{ $partido->local?->nombre }}</dt>
-                <dd class="text-3xl font-bold text-white">{{ $cedula->goles_local }}</dd>
-            </div>
-            <div class="bg-gray-900 rounded-lg p-3">
-                <dt class="text-sm text-gray-400">{{ $partido->visitante?->nombre }}</dt>
-                <dd class="text-3xl font-bold text-white">{{ $cedula->goles_visitante }}</dd>
-            </div>
-        </dl>
+        <div class="tablero-marcador">
+            <p class="equipo"><x-portal.escudo :nombre="$partido->local?->nombre" :tamano="52" />{{ $partido->local?->nombre }}</p>
+            <p class="cifras">{{ $cedula->goles_local }} – {{ $cedula->goles_visitante }}</p>
+            <p class="equipo"><x-portal.escudo :nombre="$partido->visitante?->nombre" :tamano="52" />{{ $partido->visitante?->nombre }}</p>
+        </div>
 
         <div class="grid gap-4 md:grid-cols-2">
             @foreach ($equipos as $equipoId => $equipoNombre)

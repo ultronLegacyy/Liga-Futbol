@@ -202,6 +202,39 @@
         })();
     </script>
 
+    <script>
+        // Rediseño del panel: detalles de las tablas (monograma de color junto a equipos, clubes, personas y canchas;
+        // números en cápsula y la acción de cada fila como botón pequeño). Solo cambia la apariencia.
+        (function () {
+            const columnasConMonograma = /^(equipo|club|jugador|nombre|árbitro|arbitro|cancha|delegado|usuario|local|visitante|persona)/i;
+            document.querySelectorAll('main table').forEach((tabla) => {
+                const encabezados = [...tabla.querySelectorAll('thead th')].map((th) => th.textContent.trim());
+                tabla.querySelectorAll('tbody tr').forEach((fila) => {
+                    [...fila.children].forEach((celda, i) => {
+                        const texto = celda.textContent.trim();
+                        if (celda.colSpan > 1 || !texto) return;
+                        if (columnasConMonograma.test(encabezados[i] || '') && !celda.querySelector('img, svg, .monograma, input, select, button')) {
+                            let semilla = 0;
+                            for (const letra of texto) semilla = (semilla * 31 + letra.charCodeAt(0)) % 360;
+                            const iniciales = texto.split(/\s+/).filter((p) => /^[\p{L}]/u.test(p)).slice(0, 2).map((p) => p[0]).join('').toUpperCase();
+                            const marca = document.createElement('span');
+                            marca.className = 'monograma';
+                            marca.setAttribute('aria-hidden', 'true');
+                            marca.style.setProperty('--h', semilla);
+                            marca.textContent = iniciales || '·';
+                            celda.classList.add('celda-monograma');
+                            celda.prepend(marca);
+                        } else if (/^\d+([.,]\d+)?$/.test(texto) && celda.children.length === 0) {
+                            celda.innerHTML = '<span class="cifra">' + texto + '</span>';
+                        }
+                    });
+                    const ultima = fila.lastElementChild;
+                    ultima?.querySelectorAll(':scope a:not([class*="bg-"]):not([class*="boton-"])').forEach((enlace) => enlace.classList.add('accion-fila'));
+                });
+            });
+        })();
+    </script>
+
     @stack('scripts')
 </body>
 </html>
