@@ -48,6 +48,11 @@
     .cuenta-castigo small { font-size: .75rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; line-height: 1.2; }
 
     .castigo .cuerpo { padding: 1rem 1.125rem; }
+    /* En el celular la columna de la cuenta es un poco más ancha y sin espaciado: «PARTIDO PENDIENTE» no se parte */
+    @media (max-width: 39.99rem) {
+        .castigo { grid-template-columns: 6.25rem minmax(0, 1fr); }
+        .cuenta-castigo small { letter-spacing: 0; overflow-wrap: normal; }
+    }
     .castigo .nombre { font-size: 1.125rem; font-weight: 800; line-height: 1.3; }
     .castigo .detalle { margin-top: .25rem; color: var(--texto-secundario); font-size: .9375rem; }
 

@@ -7,7 +7,6 @@
 @section('estilos')
     .periodo { margin: 0; font-size: 1.0625rem; font-weight: 600; color: var(--blanco) !important; }
     .grupos { margin-top: 1.25rem; }
-    
 
     .seccion-titulo span { display: inline-block; padding-bottom: .375rem; border-bottom: 4px solid var(--acento); }
 
@@ -53,6 +52,10 @@
     @media (max-width: 39.99rem) {
         .resultado .lado { flex-direction: column; align-items: flex-start; gap: .25rem; }
         .resultado .visitante.lado { flex-direction: column-reverse; align-items: flex-end; }
+        /* Menos relleno y un marcador más chico dejan ancho a los nombres: ninguno se parte a media palabra */
+        .resultado { padding: .875rem .75rem; gap: .5rem; }
+        .resultado .marcador { font-size: 1.5rem; padding: .25rem .5rem; }
+        .resultado .equipo { font-size: .9375rem; }
     }
     .resultado .gana { color: var(--marino); }
     .resultado .datos { grid-column: 1 / -1; margin: 0; color: var(--texto-secundario); font-size: .875rem; }
