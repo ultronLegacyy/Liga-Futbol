@@ -120,7 +120,7 @@
     {{-- Ajustes manuales realizados sobre el borrador generado automáticamente (HU-034 / RF-07.4) --}}
     <div class="bg-gray-800 border border-gray-700 rounded-xl p-4 sm:p-6 space-y-4">
         <div>
-            <h3 class="text-lg font-bold text-white">Ajustes Manuales al Borrador (HU-034 / RF-07.4)</h3>
+            <h3 class="text-lg font-bold text-white">Ajustes Manuales al Borrador</h3>
             <p class="text-xs text-gray-400">
                 Registro de modificaciones manuales realizadas sobre la programación generada automáticamente antes de su publicación oficial.
             </p>

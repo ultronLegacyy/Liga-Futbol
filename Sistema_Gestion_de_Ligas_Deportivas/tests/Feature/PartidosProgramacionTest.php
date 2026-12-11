@@ -426,7 +426,7 @@ class PartidosProgramacionTest extends TestCase
         $this->actingAs($this->programador)
             ->get(route('jornadas.partidos.create', $this->jornada))
             ->assertOk()
-            ->assertSee('Programar Partido (IU-16)');
+            ->assertSee('Programar Partido');
 
         // Formulario de edición
         $this->actingAs($this->programador)

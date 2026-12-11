@@ -6,7 +6,7 @@
 <main class="mx-auto max-w-6xl p-6">
     <div class="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div>
-            <p class="text-sm font-semibold uppercase tracking-widest text-emerald-400">HU-053 · RF-14.1</p>
+            <p class="text-sm font-semibold uppercase tracking-widest text-emerald-400">Asambleas</p>
             <h1 class="mt-2 text-3xl font-bold text-white">Asambleas de delegados</h1>
             <p class="mt-2 text-gray-300">Convocatorias y listas de asistencia de las reuniones formales de la Liga.</p>
         </div>

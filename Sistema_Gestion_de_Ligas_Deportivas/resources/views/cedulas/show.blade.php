@@ -103,7 +103,8 @@
                 <section aria-label="Alineación de {{ $equipoNombre }}">
                     <h4 class="font-semibold text-gray-200 mb-2">{{ $equipoNombre }}</h4>
                     @if ($filas->isEmpty())
-                        <p class="text-sm text-gray-400">El equipo no tiene jugadores en su plantilla.</p>
+                        {{-- La alineación se toma de la plantilla al abrir la cédula; si quedó vacía, no se registró --}}
+                        <p class="text-sm text-gray-400">No se registró la alineación de este equipo.</p>
                     @else
                         <ul class="divide-y divide-gray-700 text-sm">
                             @foreach ($filas as $fila)
@@ -133,6 +134,9 @@
                     <li class="py-2 text-white">
                         <span class="inline-block w-12 text-gray-400">{{ $evento->minuto !== null ? $evento->minuto."'" : '—' }}</span>
                         {{ $evento->tipo }}{{ $evento->autogol ? ' (autogol)' : '' }} · {{ $nombre($evento->jugador) }}
+                        @if ($evento->jugador && isset($equipos[$evento->jugador->equipo_id]))
+                            <span class="text-gray-400">· {{ $equipos[$evento->jugador->equipo_id] }}</span>
+                        @endif
                     </li>
                 @endforeach
             </ul>

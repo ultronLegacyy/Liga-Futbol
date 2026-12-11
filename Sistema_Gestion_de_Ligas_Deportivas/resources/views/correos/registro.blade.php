@@ -7,7 +7,7 @@
 <div class="space-y-6">
     <div>
         <h2 class="text-xl font-bold text-white">Registro de correos</h2>
-        <p class="text-sm text-gray-400">Cada correo que manda el sistema, con su fecha, sus destinatarios y si se envió (HU-067).</p>
+        <p class="text-sm text-gray-400">Cada correo que manda el sistema, con su fecha, sus destinatarios y si se envió.</p>
     </div>
 
     <form method="GET" action="{{ route('correos.index') }}" class="flex flex-wrap items-end gap-3">

@@ -40,7 +40,7 @@ class DetectorConflictosProgramacionService
         if ($todosPartidos->isEmpty()) {
             return [$this->construirConflicto(
                 codigoRegla: 'JORNADA_SIN_PARTIDOS',
-                reglaOrigen: 'RF-06.5: Integridad mínima de la jornada semanal',
+                reglaOrigen: 'Integridad mínima de la jornada semanal',
                 severidad: 'bloqueante',
                 jornadaNumero: $jornada->numero_jornada,
                 partidoId: null,
@@ -56,7 +56,7 @@ class DetectorConflictosProgramacionService
         if ($partidosActivos->isEmpty()) {
             return [$this->construirConflicto(
                 codigoRegla: 'JORNADA_SIN_PARTIDOS_ACTIVOS',
-                reglaOrigen: 'RF-06.5: Partidos activos requeridos para publicar',
+                reglaOrigen: 'Partidos activos requeridos para publicar',
                 severidad: 'bloqueante',
                 jornadaNumero: $jornada->numero_jornada,
                 partidoId: null,
@@ -161,7 +161,7 @@ class DetectorConflictosProgramacionService
             if ($solapeInterno !== null) {
                 $conflictos[] = $this->construirConflicto(
                     codigoRegla: 'CANCHA_OCUPADA',
-                    reglaOrigen: 'RF-05.3 / RF-07.2: Exclusividad horaria de cancha (no empalmes)',
+                    reglaOrigen: 'Exclusividad horaria de cancha (no empalmes)',
                     severidad: 'bloqueante',
                     jornadaNumero: $jornada->numero_jornada,
                     partidoId: $partido->id,
@@ -200,7 +200,7 @@ class DetectorConflictosProgramacionService
             if ($cancha->capacidad_partidos_consecutivos > 0 && $totalDia > $cancha->capacidad_partidos_consecutivos) {
                 $conflictos[] = $this->construirConflicto(
                     codigoRegla: 'CANCHA_SIN_CAPACIDAD',
-                    reglaOrigen: 'RF-07.2: Límite de capacidad por cancha y día',
+                    reglaOrigen: 'Límite de capacidad por cancha y día',
                     severidad: 'bloqueante',
                     jornadaNumero: $jornada->numero_jornada,
                     partidoId: $partido->id,
@@ -230,7 +230,7 @@ class DetectorConflictosProgramacionService
                 if ($solapeEquipo !== null) {
                     $conflictos[] = $this->construirConflicto(
                         codigoRegla: 'EQUIPO_EMPALME_HORARIO',
-                        reglaOrigen: 'RF-07.2: No simultaneidad de partidos para un mismo equipo',
+                        reglaOrigen: 'No simultaneidad de partidos para un mismo equipo',
                         severidad: 'bloqueante',
                         jornadaNumero: $jornada->numero_jornada,
                         partidoId: $partido->id,
@@ -265,7 +265,7 @@ class DetectorConflictosProgramacionService
                 if ($solapeArbitro !== null) {
                     $conflictos[] = $this->construirConflicto(
                         codigoRegla: 'ARBITRO_OCUPADO',
-                        reglaOrigen: 'RF-06.1 / HU-026: Exclusividad horaria del árbitro asignado',
+                        reglaOrigen: 'Exclusividad horaria del árbitro asignado',
                         severidad: 'bloqueante',
                         jornadaNumero: $jornada->numero_jornada,
                         partidoId: $partido->id,
@@ -348,7 +348,7 @@ class DetectorConflictosProgramacionService
 
             return $this->construirConflicto(
                 codigoRegla: 'SIN_CANCHAS_OPERATIVAS',
-                reglaOrigen: 'RF-05.1 / RF-07.2: Disponibilidad de infraestructura deportiva',
+                reglaOrigen: 'Disponibilidad de infraestructura deportiva',
                 severidad: 'bloqueante',
                 jornadaNumero: $jornadaNumero,
                 partidoId: $partidoId,
@@ -362,7 +362,7 @@ class DetectorConflictosProgramacionService
         if ($rechazos['slots_evaluados'] === 0) {
             return $this->construirConflicto(
                 codigoRegla: 'SIN_VENTANA_HORARIA',
-                reglaOrigen: 'RF-07.2: Ventana de fechas y franjas horarias de la jornada',
+                reglaOrigen: 'Ventana de fechas y franjas horarias de la jornada',
                 severidad: 'bloqueante',
                 jornadaNumero: $jornadaNumero,
                 partidoId: $partidoId,
@@ -389,7 +389,7 @@ class DetectorConflictosProgramacionService
 
             return $this->construirConflicto(
                 codigoRegla: 'ARBITRO_OCUPADO',
-                reglaOrigen: 'RF-06.1 / HU-026: Un árbitro no puede dirigir dos partidos en la misma fecha y horario',
+                reglaOrigen: 'Un árbitro no puede dirigir dos partidos en la misma fecha y horario',
                 severidad: 'bloqueante',
                 jornadaNumero: $jornadaNumero,
                 partidoId: $partidoId,
@@ -406,7 +406,7 @@ class DetectorConflictosProgramacionService
 
             return $this->construirConflicto(
                 codigoRegla: 'CANCHA_BLOQUEADA',
-                reglaOrigen: 'RF-05.2 / RF-07.2: Exclusión de canchas con bloqueo temporal vigente',
+                reglaOrigen: 'Exclusión de canchas con bloqueo temporal vigente',
                 severidad: 'bloqueante',
                 jornadaNumero: $jornadaNumero,
                 partidoId: $partidoId,
@@ -420,7 +420,7 @@ class DetectorConflictosProgramacionService
         if ($principal === 'CANCHA_SIN_CAPACIDAD' && $conteos['CANCHA_SIN_CAPACIDAD'] > 0) {
             return $this->construirConflicto(
                 codigoRegla: 'CANCHA_SIN_CAPACIDAD',
-                reglaOrigen: 'RF-07.2: Límite de capacidad por cancha y día',
+                reglaOrigen: 'Límite de capacidad por cancha y día',
                 severidad: 'bloqueante',
                 jornadaNumero: $jornadaNumero,
                 partidoId: $partidoId,
@@ -434,7 +434,7 @@ class DetectorConflictosProgramacionService
         if ($principal === 'EQUIPO_EMPALME_HORARIO' && $conteos['EQUIPO_EMPALME_HORARIO'] > 0) {
             return $this->construirConflicto(
                 codigoRegla: 'EQUIPO_EMPALME_HORARIO',
-                reglaOrigen: 'RF-07.2: Un equipo no puede disputar dos partidos simultáneos',
+                reglaOrigen: 'Un equipo no puede disputar dos partidos simultáneos',
                 severidad: 'bloqueante',
                 jornadaNumero: $jornadaNumero,
                 partidoId: $partidoId,
@@ -447,7 +447,7 @@ class DetectorConflictosProgramacionService
 
         return $this->construirConflicto(
             codigoRegla: 'CANCHA_OCUPADA',
-            reglaOrigen: 'RF-05.3 / RF-07.2: Capacidad horaria total de canchas disponibles',
+            reglaOrigen: 'Capacidad horaria total de canchas disponibles',
             severidad: 'bloqueante',
             jornadaNumero: $jornadaNumero,
             partidoId: $partidoId,
@@ -475,7 +475,7 @@ class DetectorConflictosProgramacionService
         if (str_contains($motivoRechazo, 'estado')) {
             return $this->construirConflicto(
                 codigoRegla: 'CANCHA_NO_DISPONIBLE',
-                reglaOrigen: 'RF-05.1 / RF-07.2: Estado operativo de la cancha en catálogo',
+                reglaOrigen: 'Estado operativo de la cancha en catálogo',
                 severidad: 'bloqueante',
                 jornadaNumero: $jornadaNumero,
                 partidoId: $partidoId,
@@ -489,7 +489,7 @@ class DetectorConflictosProgramacionService
         if (str_contains($motivoRechazo, 'bloqueada')) {
             return $this->construirConflicto(
                 codigoRegla: 'CANCHA_BLOQUEADA',
-                reglaOrigen: 'RF-05.2 / RF-07.2: Bloqueo temporal de cancha por mantenimiento o contingencia',
+                reglaOrigen: 'Bloqueo temporal de cancha por mantenimiento o contingencia',
                 severidad: 'bloqueante',
                 jornadaNumero: $jornadaNumero,
                 partidoId: $partidoId,
@@ -502,7 +502,7 @@ class DetectorConflictosProgramacionService
 
         return $this->construirConflicto(
             codigoRegla: 'CANCHA_OCUPADA',
-            reglaOrigen: 'RF-05.3 / RF-07.2: Exclusividad horaria de cancha entre categorías y grupos',
+            reglaOrigen: 'Exclusividad horaria de cancha entre categorías y grupos',
             severidad: 'bloqueante',
             jornadaNumero: $jornadaNumero,
             partidoId: $partidoId,
@@ -537,7 +537,7 @@ class DetectorConflictosProgramacionService
                 if (isset($equiposContados[$equipoId])) {
                     $conflictos[] = $this->construirConflicto(
                         codigoRegla: 'EQUIPO_DUPLICADO_JORNADA',
-                        reglaOrigen: 'RF-06.1 / RF-07.1: Un equipo solo disputa un partido por jornada regular',
+                        reglaOrigen: 'Un equipo solo disputa un partido por jornada regular',
                         severidad: 'bloqueante',
                         jornadaNumero: $jornada->numero_jornada,
                         partidoId: $partido->id,
@@ -553,7 +553,7 @@ class DetectorConflictosProgramacionService
                 if ($jornada->equipo_descanso_id !== null && $equipoId === (int) $jornada->equipo_descanso_id) {
                     $conflictos[] = $this->construirConflicto(
                         codigoRegla: 'EQUIPO_EN_DESCANSO_PROGRAMADO',
-                        reglaOrigen: 'RF-06.2: Exclusión del equipo en descanso semanal',
+                        reglaOrigen: 'Exclusión del equipo en descanso semanal',
                         severidad: 'bloqueante',
                         jornadaNumero: $jornada->numero_jornada,
                         partidoId: $partido->id,
@@ -684,7 +684,7 @@ class DetectorConflictosProgramacionService
         if ($canchasOperativas->isNotEmpty() && $slotsDisponibles > 0) {
             return $this->construirConflicto(
                 codigoRegla: 'SIN_ASIGNACION_HORARIA',
-                reglaOrigen: 'RF-06.5 / RF-07.2: Programación completa de cancha, fecha y hora requerida',
+                reglaOrigen: 'Programación completa de cancha, fecha y hora requerida',
                 severidad: 'bloqueante',
                 jornadaNumero: $jornada->numero_jornada,
                 partidoId: $partido->id,
@@ -981,7 +981,7 @@ class DetectorConflictosProgramacionService
     ): array {
         return $this->construirConflicto(
             codigoRegla: 'SANCION_EQUIPO_VIGENTE',
-            reglaOrigen: 'RF-07.2 / HU-027 / HU-074 CA1: Exclusión de equipos con sanción disciplinaria vigente o 3 defaults',
+            reglaOrigen: 'Exclusión de equipos con sanción disciplinaria vigente o 3 defaults',
             severidad: 'bloqueante',
             jornadaNumero: $jornadaNumero,
             partidoId: $partidoId,

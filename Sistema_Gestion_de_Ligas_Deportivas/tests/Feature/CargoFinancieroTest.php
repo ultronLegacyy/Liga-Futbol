@@ -174,7 +174,7 @@ class CargoFinancieroTest extends TestCase
 
         $antes = CargoFinanciero::query()->count();
         $this->actingAs($this->tesorero)->post(route('cargos.store'), $this->datos('cancha'))
-            ->assertSessionHasErrors(['temporada_id' => 'La temporada está cerrada: sus cargos solo se consultan (RF-01.4).']);
+            ->assertSessionHasErrors(['temporada_id' => 'La temporada está cerrada: sus cargos solo se consultan.']);
         $this->assertSame($antes, CargoFinanciero::query()->count());
     }
 

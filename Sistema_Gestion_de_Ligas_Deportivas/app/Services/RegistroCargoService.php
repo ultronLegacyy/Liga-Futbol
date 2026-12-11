@@ -78,7 +78,7 @@ class RegistroCargoService
 
             if ($temporada->estado === 'cerrada') {
                 throw ValidationException::withMessages([
-                    'temporada_id' => 'La temporada está cerrada: sus cargos solo se consultan (RF-01.4).',
+                    'temporada_id' => 'La temporada está cerrada: sus cargos solo se consultan.',
                 ]);
             }
 

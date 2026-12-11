@@ -11,7 +11,7 @@
 <div class="bg-gray-800 border border-gray-700 rounded-xl p-4 sm:p-6 max-w-3xl space-y-6">
     <div class="flex flex-col sm:flex-row sm:justify-between sm:items-start gap-4">
         <div>
-            <h2 class="text-xl font-bold text-white">Editar / Reprogramar Partido (RNF-29, RNF-33)</h2>
+            <h2 class="text-xl font-bold text-white">Editar / Reprogramar Partido</h2>
             <p class="text-sm text-gray-400">
                 Jornada {{ $jornada->numero_jornada }} · {{ $grupo->nombre }} ({{ $grupo->categoria->nombre }})
             </p>
@@ -23,13 +23,13 @@
 
     @if ($jornada->equipoDescanso)
         <div class="bg-blue-900/30 border border-blue-500/30 rounded-lg p-3 text-sm text-blue-300">
-            <strong>Aviso de descanso:</strong> El equipo <span class="font-bold underline">{{ $jornada->equipoDescanso->nombre }}</span> descansa en esta jornada (RF-06.2).
+            <strong>Aviso de descanso:</strong> El equipo <span class="font-bold underline">{{ $jornada->equipoDescanso->nombre }}</span> descansa en esta jornada.
         </div>
     @endif
 
     @if ($partido->esBorrador() && ($partido->esGeneradoAutomaticamente() || $jornada->esGeneradaAutomaticamente()))
         <div class="bg-indigo-900/30 border border-indigo-500/30 rounded-lg p-3 text-sm text-indigo-200">
-            <strong>Borrador generado automáticamente (HU-034 / RF-07.4):</strong> Todo ajuste manual sobre cancha, horario o enfrentamiento registrará tu usuario y el motivo en el historial de programación antes de publicar.
+            <strong>Borrador generado automáticamente:</strong> Todo ajuste manual sobre cancha, horario o enfrentamiento registrará tu usuario y el motivo en el historial de programación antes de publicar.
         </div>
     @endif
 
@@ -194,7 +194,7 @@
                 >{{ is_string(old('motivo')) ? old('motivo') : '' }}</textarea>
                 <p class="text-xs text-gray-400 mt-1">
                     @if ($partido->esBorrador())
-                        Este borrador proviene de la generación automática (HU-034). El ajuste quedará registrado con tu usuario y motivo en la bitácora de programación.
+                        Este borrador proviene de la generación automática. El ajuste quedará registrado con tu usuario y motivo en la bitácora de programación.
                     @else
                         Este partido se encuentra en estado '{{ $partido->estado }}'. Todo cambio de programación quedará auditado en la bitácora oficial.
                     @endif

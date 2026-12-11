@@ -10,7 +10,7 @@
 @endphp
 <main class="mx-auto max-w-5xl p-6" x-data>
     <div class="mb-8">
-        <p class="text-sm font-semibold uppercase tracking-widest text-emerald-400">HU-016 · Alta de jugador</p>
+        <p class="text-sm font-semibold uppercase tracking-widest text-emerald-400">Alta de jugador</p>
         <h1 class="mt-2 text-3xl font-bold text-white">Registrar jugador</h1>
         <p class="mt-2 text-gray-300">Captura sus datos, asigna una categoría y temporada activa, y adjunta la documentación de forma segura.</p>
     </div>

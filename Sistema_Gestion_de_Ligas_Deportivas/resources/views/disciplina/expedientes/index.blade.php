@@ -8,7 +8,7 @@
         <div>
             <p class="text-sm font-semibold uppercase tracking-widest text-emerald-400">Régimen Disciplinario · Tribunal de Penas</p>
             <h1 class="mt-2 text-3xl font-bold text-white">Expedientes Disciplinarios</h1>
-            <p class="mt-1 text-sm text-gray-400">Expedientes generados a partir de incidencias, tarjetas y reportes arbitrales de las cédulas (HU-044 / RF-10.1).</p>
+            <p class="mt-1 text-sm text-gray-400">Expedientes generados a partir de incidencias, tarjetas y reportes arbitrales de las cédulas.</p>
         </div>
     </div>
 
@@ -58,7 +58,7 @@
                             <th class="px-6 py-3">Folio</th>
                             <th class="px-6 py-3">Partido / Jornada</th>
                             <th class="px-6 py-3">Involucrados</th>
-                            <th class="px-6 py-3">Presuntas Infracciones (REF-05)</th>
+                            <th class="px-6 py-3">Presuntas Infracciones</th>
                             <th class="px-6 py-3">Estado</th>
                             <th class="px-6 py-3">Fecha</th>
                             <th class="px-6 py-3 text-right">Acción</th>
@@ -75,7 +75,7 @@
                                         {{ $exp->partido?->local?->nombre ?? 'Local' }} vs {{ $exp->partido?->visitante?->nombre ?? 'Visitante' }}
                                     </div>
                                     <div class="text-xs text-gray-400">
-                                        Jornada {{ $exp->partido?->jornada?->numero_jornada ?? 'N/A' }} · {{ $exp->origen }}
+                                        Jornada {{ $exp->partido?->jornada?->numero_jornada ?? 'N/A' }} · {{ $exp->origenMostrado() }}
                                     </div>
                                 </td>
                                 <td class="px-6 py-4">

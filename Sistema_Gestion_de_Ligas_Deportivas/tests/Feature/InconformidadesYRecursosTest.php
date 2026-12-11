@@ -94,7 +94,7 @@ class InconformidadesYRecursosTest extends TestCase
         $this->actingAs($this->delegadoLocal)
             ->get(route('disciplina.inconformidades.create'))
             ->assertOk()
-            ->assertSee('Registrar Inconformidad ante la Comisión Disciplinaria');
+            ->assertSee('Registrar Inconformidad ante el Tribunal de Penas');
 
         $evidencia = UploadedFile::fake()->create('video_acta.pdf', 120, 'application/pdf');
         $fianza = UploadedFile::fake()->create('comprobante_fianza.png', 80, 'image/png');
@@ -555,7 +555,7 @@ class InconformidadesYRecursosTest extends TestCase
                 'referencia_fianza' => ['ref'],
             ])
             ->assertOk()
-            ->assertSee('Registrar Inconformidad ante la Comisión Disciplinaria');
+            ->assertSee('Registrar Inconformidad ante el Tribunal de Penas');
 
         $this->actingAs($this->delegadoLocal)
             ->followingRedirects()

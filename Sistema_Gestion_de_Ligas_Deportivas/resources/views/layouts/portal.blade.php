@@ -126,7 +126,7 @@
 
         /* En el celular el menú es una sola fila que se desliza, para no amontonar la cabecera */
         /* overflow-x: auto también recorta en vertical: el padding de 8 px (con margen negativo para no mover nada)
-           deja espacio al anillo de 3 px y al halo de 6 px del foco, que se dibujan por fuera del enlace (RNF-13) */
+           deja espacio al anillo de 3 px y al halo de 6 px del foco, que se dibujan por fuera del enlace */
         .navegacion { display: flex; gap: .25rem; max-width: calc(100% + 16px); margin: -8px; padding: 8px; overflow-x: auto; scrollbar-width: none; }
         .navegacion::-webkit-scrollbar { display: none; }
         .navegacion a { flex: none; }

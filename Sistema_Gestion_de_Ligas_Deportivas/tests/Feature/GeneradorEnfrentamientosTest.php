@@ -354,7 +354,7 @@ class GeneradorEnfrentamientosTest extends TestCase
             'tabla_afectada' => 'jornadas',
             'accion' => 'crear',
             'usuario_id' => $this->programador->id,
-            'motivo' => 'Generación automática de rol de enfrentamientos (HU-032 / RF-07.1)',
+            'motivo' => 'Generación automática de rol de enfrentamientos',
         ]);
     }
 

@@ -9,7 +9,7 @@
     <div class="flex flex-col sm:flex-row sm:justify-between sm:items-start gap-4 mb-6">
         <div>
             <h2 class="text-xl font-bold text-white">{{ $rol->name }}</h2>
-            <p class="text-sm text-gray-400">Solo consulta: para agregar o quitar permisos usa «Editar permisos» (HU-083).</p>
+            <p class="text-sm text-gray-400">Solo consulta: para agregar o quitar permisos usa «Editar permisos».</p>
         </div>
         <div class="flex items-center gap-4 self-start">
             <a href="{{ route('admin.roles.edit', $rol->id) }}" class="px-4 py-2 bg-green-600 text-white text-sm font-medium rounded-lg hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-green-400">

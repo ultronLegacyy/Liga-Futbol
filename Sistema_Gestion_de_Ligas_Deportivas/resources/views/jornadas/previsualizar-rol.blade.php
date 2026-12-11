@@ -12,7 +12,7 @@
                 <div class="flex items-center gap-2">
                     <h2 class="text-2xl font-bold text-white">Propuesta de Rol Regular</h2>
                     <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-green-500/20 text-green-400 border border-green-500/30">
-                        Algoritmo Berger (HU-032)
+                        Algoritmo Berger
                     </span>
                 </div>
                 <p class="text-sm text-gray-400 mt-1">
@@ -74,7 +74,7 @@
                         <span class="block text-yellow-400 font-semibold mt-1">Atención: {{ $partidosConArbitroCount }} de los partidos a eliminar ya cuentan con árbitro asignado.</span>
                     @endif
                     @if (isset($ajustesPreviosCount) && $ajustesPreviosCount > 0)
-                        <span class="block text-yellow-400 font-semibold mt-1">Atención: existen {{ $ajustesPreviosCount }} ajuste(s) manual(es) en las jornadas actuales (HU-034); al sobrescribir se desvincularán de esas jornadas, pero seguirán visibles en el historial del grupo.</span>
+                        <span class="block text-yellow-400 font-semibold mt-1">Atención: existen {{ $ajustesPreviosCount }} ajuste(s) manual(es) en las jornadas actuales; al sobrescribir se desvincularán de esas jornadas, pero seguirán visibles en el historial del grupo.</span>
                     @endif
                 </p>
             </div>
@@ -135,7 +135,7 @@
 
                     @if ($itemJornada['equipo_descanso_nombre'])
                         <div class="flex items-center gap-2">
-                            <span class="text-xs text-gray-400">Equipo en descanso (RF-06.2):</span>
+                            <span class="text-xs text-gray-400">Equipo en descanso:</span>
                             <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-yellow-500/20 text-yellow-300 border border-yellow-500/40">
                                 {{ $itemJornada['equipo_descanso_nombre'] }}
                             </span>

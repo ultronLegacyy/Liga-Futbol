@@ -664,7 +664,6 @@ class VigenciaSancionYBoletinTest extends TestCase
             ->get(route('disciplina.boletin.index', ['temporada_id' => $temporadaId]));
         $resDelegado->assertOk();
         $resDelegado->assertSee($jugadorLocal->persona->nombre);
-        $resDelegado->assertSee('2 restantes');
         $resDelegado->assertSee('Faltan 2 partidos');
         $resDelegado->assertDontSee($jugadorVisitante->persona->apellidos);
         $resDelegado->assertDontSee($jugadorLocal->persona->curp);

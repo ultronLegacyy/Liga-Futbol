@@ -168,7 +168,7 @@ class DictaminarSancionRequest extends FormRequest
             }
 
             if ($this->boolean('publicar_en_boletin') && ! $this->boolean('validar_inmediatamente')) {
-                $v->errors()->add('publicar_en_boletin', 'RNF-44: No se puede publicar una sanción en el boletín sin validarla formalmente en el dictamen.');
+                $v->errors()->add('publicar_en_boletin', 'No se puede publicar una sanción en el boletín sin validarla formalmente en el dictamen.');
             }
         });
     }

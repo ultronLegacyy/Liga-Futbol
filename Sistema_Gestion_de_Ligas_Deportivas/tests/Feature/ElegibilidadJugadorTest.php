@@ -46,13 +46,13 @@ class ElegibilidadJugadorTest extends TestCase
         $this->assertSame(ElegibilidadJugadorService::HABILITADO, $this->elegibilidad->evaluar($habilitado)['estado']);
 
         $casos = [
-            'suspendido' => [$this->suspendido(), 'HU-018 · estado del jugador'],
-            'inelegible' => [$this->conEstado($habilitado, 'Inelegible'), 'HU-018 · estado del jugador'],
-            'cuota pendiente' => [$this->conCuota($conCuota, 'Pendiente'), 'RF-13.1 · HU-050/HU-051 cuota cubierta'],
-            'cuota vencida' => [$this->conCuota($vencida, 'Vencido'), 'RF-13.1 · HU-050/HU-051 cuota cubierta'],
-            'sin comprobante' => [$this->sinDocumento($sinComprobante, ['Comprobante']), 'HU-016 · documentos obligatorios del registro'],
-            'sin identificación' => [$this->sinDocumento($sinIdentificacion, ['INE', 'CURP']), 'HU-016 · documentos obligatorios del registro'],
-            'categoría superior' => [$this->enCategoriaSuperior($enSuperior), 'RF-04.4 · salto de una categoría'],
+            'suspendido' => [$this->suspendido(), 'estado del jugador'],
+            'inelegible' => [$this->conEstado($habilitado, 'Inelegible'), 'estado del jugador'],
+            'cuota pendiente' => [$this->conCuota($conCuota, 'Pendiente'), 'cuota cubierta'],
+            'cuota vencida' => [$this->conCuota($vencida, 'Vencido'), 'cuota cubierta'],
+            'sin comprobante' => [$this->sinDocumento($sinComprobante, ['Comprobante']), 'documentos obligatorios del registro'],
+            'sin identificación' => [$this->sinDocumento($sinIdentificacion, ['INE', 'CURP']), 'documentos obligatorios del registro'],
+            'categoría superior' => [$this->enCategoriaSuperior($enSuperior), 'salto de una categoría'],
         ];
 
         foreach ($casos as $caso => [$jugador, $regla]) {
@@ -105,7 +105,7 @@ class ElegibilidadJugadorTest extends TestCase
             $mensaje = (string) collect($error->errors())->flatten()->first();
             $this->assertStringContainsString('no se puede alinear', $mensaje);
             $this->assertStringContainsString('Registro incompleto: falta el comprobante de domicilio.', $mensaje);
-            $this->assertStringContainsString('(regla: HU-016 · documentos obligatorios del registro)', $mensaje);
+            $this->assertStringContainsString('(regla: documentos obligatorios del registro)', $mensaje);
         }
 
         $this->assertFalse((bool) $cedula->alineaciones()->where('jugador_id', $jugador->id)->value('asistio'));
@@ -121,7 +121,7 @@ class ElegibilidadJugadorTest extends TestCase
 
         $this->assertSame(ElegibilidadJugadorService::NO_VERIFICADO, $resultado['estado']);
         $this->assertStringContainsString('la CURP', $resultado['motivos'][0]['motivo']);
-        $this->assertSame('RNF-43 · no verificado', $resultado['motivos'][0]['regla']);
+        $this->assertSame('no verificado', $resultado['motivos'][0]['regla']);
 
         $this->expectException(ValidationException::class);
         $this->elegibilidad->exigirHabilitado($jugador);

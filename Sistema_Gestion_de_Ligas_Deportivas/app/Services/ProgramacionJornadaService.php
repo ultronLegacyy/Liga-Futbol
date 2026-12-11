@@ -834,7 +834,7 @@ class ProgramacionJornadaService
             ->get(['id', 'nombre', 'partidos_default_acumulados']);
 
         foreach ($porDefault as $equipo) {
-            $motivos[$equipo->id] = "acumula {$equipo->partidos_default_acumulados} partidos perdidos por default (límite 3, HU-027)";
+            $motivos[$equipo->id] = "acumula {$equipo->partidos_default_acumulados} partidos perdidos por default (límite 3)";
         }
 
         return $motivos;

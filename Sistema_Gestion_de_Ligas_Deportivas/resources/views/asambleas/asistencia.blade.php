@@ -5,7 +5,7 @@
 @section('content')
 <main class="mx-auto max-w-6xl p-6">
     <div class="mb-6">
-        <p class="text-sm font-semibold uppercase tracking-widest text-emerald-400">HU-053 · Asistencia</p>
+        <p class="text-sm font-semibold uppercase tracking-widest text-emerald-400">Asistencia</p>
         <h1 class="mt-2 text-3xl font-bold text-white">Asistencia a la asamblea del {{ $asamblea->fecha->format('d/m/Y') }}</h1>
         <p class="mt-2 text-gray-300">Marca los clubes que asistieron y quién los representó. La lista se guarda junto con la convocatoria.</p>
     </div>

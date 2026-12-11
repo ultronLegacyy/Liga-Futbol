@@ -7,8 +7,8 @@
 <main class="mx-auto max-w-4xl p-6 space-y-6">
     <div class="flex flex-wrap items-center justify-between gap-4">
         <div>
-            <p class="text-sm font-semibold uppercase tracking-widest text-emerald-400">Primera Instancia · HU-048 / RF-10.5</p>
-            <h1 class="mt-2 text-2xl font-bold text-white">Registrar Inconformidad ante la Comisión Disciplinaria</h1>
+            <p class="text-sm font-semibold uppercase tracking-widest text-emerald-400">Primera Instancia</p>
+            <h1 class="mt-2 text-2xl font-bold text-white">Registrar Inconformidad ante el Tribunal de Penas</h1>
             <p class="mt-1 text-sm text-gray-400">
                 Adjunte los fundamentos escritos, evidencia de respaldo y el comprobante de fianza reglamentario.
             </p>
@@ -20,7 +20,7 @@
     </div>
 
     <div class="rounded-xl border border-indigo-500/30 bg-indigo-950/20 p-4 text-xs text-indigo-200 space-y-1">
-        <p><strong>Parámetros de recepción (Anexo B · RF-10.5):</strong></p>
+        <p><strong>Parámetros de recepción:</strong></p>
         <p>
             Plazo posterior al partido:
             <strong>{{ $plazoHoras > 0 ? "{$plazoHoras} horas" : 'Abierto (sin límite horario configurado)' }}</strong>
@@ -170,7 +170,7 @@
                     Cancelar
                 </a>
                 <button type="submit" class="rounded-lg bg-emerald-600 px-5 py-2 text-sm font-semibold text-white hover:bg-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-400">
-                    Registrar inconformidad ante Comisión
+                    Registrar inconformidad ante el Tribunal
                 </button>
             </div>
         </form>

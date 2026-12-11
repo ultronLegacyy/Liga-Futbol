@@ -343,7 +343,7 @@ class AjusteManualProgramacionTest extends TestCase
         $this->actingAs($this->programador)
             ->get(route('partidos.edit', $partido))
             ->assertOk()
-            ->assertSee('Borrador generado automáticamente (HU-034 / RF-07.4)')
+            ->assertSee('Borrador generado automáticamente')
             ->assertSee('Motivo del ajuste manual')
             ->assertSee('Sin árbitro asignado');
 
@@ -367,8 +367,8 @@ class AjusteManualProgramacionTest extends TestCase
             ->get(route('jornadas.show', $jornada))
             ->assertOk()
             ->assertSee('Generada automáticamente')
-            ->assertSee('Ajuste manual del borrador entre partidos (HU-034 / RF-07.4)')
-            ->assertSee('Historial de ajustes manuales del borrador (HU-034)')
+            ->assertSee('Ajuste manual del borrador entre partidos')
+            ->assertSee('Historial de ajustes manuales del borrador')
             ->assertSee($this->programador->name)
             ->assertSee($motivo)
             ->assertDontSee('Horario:');
@@ -376,7 +376,7 @@ class AjusteManualProgramacionTest extends TestCase
         $this->actingAs($this->programador)
             ->get(route('partidos.historial', $partido))
             ->assertOk()
-            ->assertSee('Ajustes Manuales al Borrador (HU-034 / RF-07.4)')
+            ->assertSee('Ajustes Manuales al Borrador')
             ->assertSee('Sin cambio de equipos')
             ->assertSee($canchaAlterna->nombre)
             ->assertSee($this->programador->name)
@@ -451,7 +451,7 @@ class AjusteManualProgramacionTest extends TestCase
                 'sobrescribir' => 1,
             ])
             ->assertOk()
-            ->assertSee('Atención: existen 1 ajuste(s) manual(es) en las jornadas actuales (HU-034)');
+            ->assertSee('Atención: existen 1 ajuste(s) manual(es) en las jornadas actuales');
 
         $propuesta2 = $this->generadorService->generarPropuestaRol($grupo2, [
             'fecha_inicio' => '2026-06-13',
@@ -468,7 +468,7 @@ class AjusteManualProgramacionTest extends TestCase
         $this->actingAs($this->programador)
             ->get(route('grupos.jornadas.index', $grupo2))
             ->assertOk()
-            ->assertSee('Historial de ajustes manuales del grupo (HU-034)')
+            ->assertSee('Historial de ajustes manuales del grupo')
             ->assertSee('Jornada previa (regenerada)')
             ->assertSee('Ajuste que se conservará en historial aunque se regenere el rol.');
     }

@@ -664,7 +664,7 @@ class GeneradorEnfrentamientosService
         $this->validarPropuestaRol($grupo, $propuesta);
 
         return $this->auditService->conMotivo(
-            'Generación automática de rol de enfrentamientos (HU-032 / RF-07.1)',
+            'Generación automática de rol de enfrentamientos',
             function () use ($grupo, $propuesta, $sobrescribir, $asignarHorarios, $opcionesHorarios): array {
                 // Serializar concurrencia bloqueando pesimistamente la fila del grupo (RNF-33)
                 /** @var Grupo $grupoBloqueado */
@@ -847,7 +847,7 @@ class GeneradorEnfrentamientosService
         $this->validarGrupoParaGeneracion($grupo);
 
         return $this->auditService->conMotivo(
-            "Generación automática de partidos para jornada {$jornada->numero_jornada} (HU-032 / RF-07.1)",
+            "Generación automática de partidos para jornada {$jornada->numero_jornada}",
             function () use ($jornada): Jornada {
                 $jornadaBloqueada = Jornada::query()->whereKey($jornada->id)->lockForUpdate()->firstOrFail();
 

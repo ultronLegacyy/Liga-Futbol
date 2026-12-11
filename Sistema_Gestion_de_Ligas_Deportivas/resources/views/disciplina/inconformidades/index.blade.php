@@ -7,10 +7,10 @@
 <main class="mx-auto max-w-7xl p-6 space-y-6">
     <div class="flex flex-wrap items-end justify-between gap-4">
         <div>
-            <p class="text-sm font-semibold uppercase tracking-widest text-emerald-400">Régimen Disciplinario · RF-10.5</p>
+            <p class="text-sm font-semibold uppercase tracking-widest text-emerald-400">Régimen Disciplinario</p>
             <h1 class="mt-2 text-3xl font-bold text-white">Inconformidades y Recursos de Apelación</h1>
             <p class="mt-1 text-sm text-gray-400">
-                Primera instancia ante el Tribunal de Penas (HU-048) y segunda instancia ante autoridad superior (HU-049) con historial inmutable.
+                Primera instancia ante el Tribunal de Penas y segunda instancia ante autoridad superior con historial inmutable.
             </p>
         </div>
 
@@ -117,7 +117,7 @@
                                         <div>{{ $item->partido->local?->nombre }} vs {{ $item->partido->visitante?->nombre }}</div>
                                     @endif
                                     @if ($item->sancion)
-                                        <div class="text-gray-400">Sanción #{{ $item->sancion->id }}</div>
+                                        <div class="text-gray-400">Sanción{{ $item->sancion->persona ? ' a '.$item->sancion->persona->nombre.' '.$item->sancion->persona->apellidos : ' #'.$item->sancion->id }}</div>
                                     @endif
                                 </td>
                                 <td class="px-4 py-3 text-xs">{{ $item->etiquetaMotivo() }}</td>

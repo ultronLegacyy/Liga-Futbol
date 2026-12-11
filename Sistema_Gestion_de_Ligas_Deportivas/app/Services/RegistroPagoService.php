@@ -67,7 +67,7 @@ class RegistroPagoService
 
                 if ($bloqueado->temporada()->value('estado') === 'cerrada') {
                     throw ValidationException::withMessages([
-                        'cargo' => 'La temporada del cargo está cerrada: solo se consulta (RF-01.4).',
+                        'cargo' => 'La temporada del cargo está cerrada: solo se consulta.',
                     ]);
                 }
 

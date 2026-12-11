@@ -14,7 +14,7 @@
             </h1>
             <p class="mt-1 text-sm text-gray-400">
                 Apertura: {{ $expediente->fecha_apertura ? $expediente->fecha_apertura->format('d/m/Y H:i:s') : $expediente->created_at->format('d/m/Y H:i:s') }}
-                · Origen: <span class="capitalize text-gray-300">{{ str_replace('_', ' ', $expediente->origen) }}</span>
+                · Origen: <span class="text-gray-300">{{ $expediente->origenMostrado() }}</span>
                 @if ($expediente->generado_automaticamente)
                     · <span class="rounded bg-gray-700 px-2 py-0.5 text-xs text-emerald-300">Generación Automática</span>
                 @endif
@@ -64,7 +64,7 @@
         <div class="flex flex-wrap items-center justify-between gap-4 mb-4 border-b border-red-800/40 pb-3">
             <div>
                 <h2 id="articulos-titulo" class="text-xl font-bold text-red-200">
-                    Artículos Reglamentarios Presuntamente Infringidos (REF-05)
+                    Artículos Reglamentarios Presuntamente Infringidos
                 </h2>
                 <p class="text-xs text-red-300/80">
                     Catálogo de infracciones del Reglamento de Sanciones del Sector Amateur de la FMF imputadas preliminarmente.
@@ -272,7 +272,7 @@
         <div class="flex flex-wrap items-center justify-between gap-4 mb-4 border-b border-indigo-800/40 pb-3">
             <div>
                 <h2 id="audiencias-titulo" class="text-xl font-bold text-indigo-200">
-                    Audiencias Disciplinarias y Alegatos de Defensa (RF-10.2)
+                    Audiencias Disciplinarias y Alegatos de Defensa
                 </h2>
                 <p class="text-xs text-indigo-300/80">
                     Registro de comparecencias, recepción de alegatos y garantías de audiencia previa a resolución.
@@ -377,7 +377,7 @@
         <div class="flex flex-wrap items-center justify-between gap-4 mb-4 border-b border-emerald-800/40 pb-3">
             <div>
                 <h2 id="sanciones-titulo" class="text-xl font-bold text-emerald-200">
-                    Resolución y Sanciones Dictaminadas (RF-10.2 / RF-10.3)
+                    Resolución y Sanciones Dictaminadas
                 </h2>
                 <p class="text-xs text-emerald-300/80">
                     Historial de sanciones dictaminadas, cálculo de vigencia deportiva y publicación autorizada en boletín.
@@ -412,7 +412,7 @@
                                     <span class="text-xs text-gray-400">(Sanción a Club)</span>
                                 @endif
                                 <span class="rounded bg-red-900/70 border border-red-700 px-2 py-0.5 text-xs font-semibold text-red-200">
-                                    {{ str_replace('_', ' ', $sancion->tipo_sancion) }}
+                                    {{ $sancion->tipoMostrado() }}
                                 </span>
                             </div>
                             <p class="mt-1 text-xs text-gray-400">
@@ -473,7 +473,7 @@
                         </div>
 
                         <div class="bg-gray-800/40 p-3 rounded border border-gray-800">
-                            <span class="text-gray-400 uppercase font-semibold">Validación y Publicación (RNF-44):</span>
+                            <span class="text-gray-400 uppercase font-semibold">Validación y Publicación:</span>
                             <div class="mt-1 text-gray-200">
                                 Validación:
                                 @if ($sancion->estaValidada())
@@ -485,7 +485,7 @@
                             <div class="text-gray-200">
                                 Autorización Boletín:
                                 @if ($sancion->publicada_en_boletin)
-                                    <span class="text-emerald-300 font-medium">{{ $sancion->autorizado_por_cargo ?? $sancion->autorizadoPor?->name ?? 'Comisión' }} ({{ $sancion->fecha_publicacion?->timezone(\App\Models\Sancion::ZONA_HORARIA)->format('d/m/Y H:i') }})</span>
+                                    <span class="text-emerald-300 font-medium">{{ $sancion->autorizado_por_cargo ?? $sancion->autorizadoPor?->name ?? 'Tribunal de Penas' }} ({{ $sancion->fecha_publicacion?->timezone(\App\Models\Sancion::ZONA_HORARIA)->format('d/m/Y H:i') }})</span>
                                 @else
                                     <span class="text-gray-400">Sin publicar</span>
                                 @endif
@@ -504,9 +504,9 @@
                             @can('validar', $sancion)
                                 <form method="POST" action="{{ route('disciplina.sanciones.validar', $sancion) }}" class="flex flex-wrap items-center gap-2">
                                     @csrf
-                                    <input type="text" name="motivo" required minlength="5" value="Validación oficial de la sanción por la Comisión Disciplinaria" placeholder="Motivo de validación oficial..." class="rounded border border-gray-600 bg-gray-900 px-2 py-1 text-xs text-white placeholder-gray-500 focus:border-indigo-500 focus:outline-none min-w-[240px]">
+                                    <input type="text" name="motivo" required minlength="5" value="Validación oficial de la sanción por el Tribunal de Penas" placeholder="Motivo de validación oficial..." class="rounded border border-gray-600 bg-gray-900 px-2 py-1 text-xs text-white placeholder-gray-500 focus:border-indigo-500 focus:outline-none min-w-[240px]">
                                     <button type="submit" class="rounded bg-indigo-700 px-3 py-1.5 font-semibold text-white hover:bg-indigo-600">
-                                        Validar Sanción Oficialmente (RNF-44)
+                                        Validar Sanción Oficialmente
                                     </button>
                                 </form>
                             @endcan
@@ -544,9 +544,9 @@
         @can('create', App\Models\Sancion::class)
             @if ($expediente->estaAbierto())
                 <div class="mt-6 border-t border-emerald-900/50 pt-5">
-                    <h3 class="text-base font-bold text-emerald-200 mb-2">Dictaminar Resolución y Sanción Disciplinaria (RF-10.2)</h3>
+                    <h3 class="text-base font-bold text-emerald-200 mb-2">Dictaminar Resolución y Sanción Disciplinaria</h3>
                     <p class="text-xs text-gray-300 mb-4">
-                        Al dictaminar la sanción, el sistema calculará automáticamente la vigencia de partidos (RF-10.3), generará los bloqueos de alineación (RF-10.4) y transicionará el expediente a estado <strong>Resuelto</strong>.
+                        Al dictaminar la sanción, el sistema calculará automáticamente la vigencia de partidos, generará los bloqueos de alineación y transicionará el expediente a estado <strong>Resuelto</strong>.
                     </p>
 
                     <form method="POST" action="{{ route('disciplina.expedientes.sanciones.store', $expediente) }}" class="space-y-4">
@@ -636,7 +636,7 @@
                         <div class="flex flex-wrap items-center gap-6 rounded-lg border border-gray-700 bg-gray-900/60 p-3 text-xs text-gray-200">
                             <label class="flex items-center gap-2 cursor-pointer">
                                 <input type="checkbox" name="validar_inmediatamente" value="1" {{ old('validar_inmediatamente') ? 'checked' : '' }} class="h-4 w-4 rounded border-gray-600 bg-gray-900 text-emerald-600 focus:ring-emerald-500">
-                                <span>Validar oficialmente en este acto por la Comisión Disciplinaria (RNF-44)</span>
+                                <span>Validar oficialmente en este acto por el Tribunal de Penas</span>
                             </label>
                         </div>
 

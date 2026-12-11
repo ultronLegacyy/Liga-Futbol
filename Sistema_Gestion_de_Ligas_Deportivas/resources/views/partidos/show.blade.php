@@ -12,7 +12,7 @@
 <div class="bg-gray-800 border border-gray-700 rounded-xl p-4 sm:p-6 max-w-3xl space-y-6">
     <div class="flex flex-col sm:flex-row sm:justify-between sm:items-start gap-4">
         <div>
-            <h2 class="text-xl font-bold text-white">Detalle de Partido (IU-16)</h2>
+            <h2 class="text-xl font-bold text-white">Detalle de Partido</h2>
             <p class="text-sm text-gray-400">
                 Jornada {{ $jornada->numero_jornada }} · {{ $grupo->nombre }} ({{ $grupo->categoria->nombre }})
             </p>
