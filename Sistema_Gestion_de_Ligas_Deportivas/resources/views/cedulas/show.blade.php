@@ -102,6 +102,9 @@
                 @php($filas = $cedula->alineaciones->where('equipo_id', $equipoId))
                 <section aria-label="Alineación de {{ $equipoNombre }}">
                     <h4 class="font-semibold text-gray-200 mb-2">{{ $equipoNombre }}</h4>
+                    @if ($filas->isNotEmpty())
+                        <x-panel.cancha-alineacion class="mb-4" :equipo="$equipoNombre" :filas="$filas" :color="$loop->first ? '#c81e3a' : '#1f5eff'" />
+                    @endif
                     @if ($filas->isEmpty())
                         <p class="text-sm text-gray-400">El equipo no tiene jugadores en su plantilla.</p>
                     @else

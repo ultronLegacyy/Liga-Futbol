@@ -88,6 +88,12 @@
                 @php($filas = $cedula->alineaciones->where('equipo_id', $equipoId)->whereNotNull('jugador_id'))
                 <fieldset>
                     <legend class="font-semibold text-gray-200 mb-2">{{ $equipoNombre }}</legend>
+                    @if ($filas->isNotEmpty())
+                        {{-- Vista de la alineación en la cancha; se vuelve a dibujar al marcar asistencia, número o capitán --}}
+                        <div data-cancha-equipo="{{ $equipoId }}" class="mb-4">
+                            <x-panel.cancha-alineacion :equipo="$equipoNombre" :filas="$filas" :color="$loop->first ? '#c81e3a' : '#1f5eff'" />
+                        </div>
+                    @endif
                     @if ($filas->isEmpty())
                         <p class="text-sm text-gray-400">El equipo no tiene jugadores en su plantilla.</p>
                     @else
@@ -260,6 +266,32 @@
         </a>
     @endcan
 </div>
+@push('scripts')
+<script>
+    // Redibuja la cancha de cada equipo después de guardar un cambio de la alineación (la captura guarda sola)
+    (() => {
+        const raiz = document.getElementById('captura-cedula');
+        if (!raiz) return;
+        let espera;
+        raiz.addEventListener('change', (e) => {
+            if (!e.target.closest('[data-alineacion]')) return;
+            clearTimeout(espera);
+            espera = setTimeout(async () => {
+                try {
+                    const html = await (await fetch(location.href, { headers: { 'X-Requested-With': 'fetch' } })).text();
+                    const nueva = new DOMParser().parseFromString(html, 'text/html');
+                    document.querySelectorAll('[data-cancha-equipo]').forEach((caja) => {
+                        const reemplazo = nueva.querySelector('[data-cancha-equipo="' + caja.dataset.canchaEquipo + '"]');
+                        if (reemplazo) caja.innerHTML = reemplazo.innerHTML;
+                    });
+                } catch (error) {
+                    // Sin conexión: la lista sigue funcionando y la cancha se actualiza al recargar
+                }
+            }, 1200);
+        });
+    })();
+</script>
+@endpush
 @endsection
 
 @push('scripts')
