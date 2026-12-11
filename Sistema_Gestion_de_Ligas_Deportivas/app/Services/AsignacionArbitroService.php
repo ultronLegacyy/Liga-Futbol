@@ -58,7 +58,7 @@ class AsignacionArbitroService
         $fecha = $inicio->toDateString();
         $hora = $inicio->format('H:i:s');
 
-        // 1. Coincidencia exacta protegida por partidos_arbitro_horario_unique (aplica incluso si está cancelado/suspendido)
+        // 1. Coincidencia exacta protegida por partidos_arbitro_horario_unique (aplica incluso si está suspendido; al cancelar se libera)
         $choqueExacto = Partido::query()
             ->where('arbitro_id', $arbitro->id)
             ->where('fecha_partido', $fecha)

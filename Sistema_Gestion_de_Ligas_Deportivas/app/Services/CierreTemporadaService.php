@@ -6,6 +6,7 @@ use App\Models\FaseTorneo;
 use App\Models\Grupo;
 use App\Models\InformeFinalTemporada;
 use App\Models\Partido;
+use App\Models\RecursoInconformidad;
 use App\Models\PropuestaAscensoDescenso;
 use App\Models\Temporada;
 use App\Models\User;
@@ -66,6 +67,19 @@ class CierreTemporadaService
 
         if ($pendientes > 0) {
             $problemas[] = "Faltan {$pendientes} partido(s) de la temporada con resultado oficial (fase regular y liguilla).";
+        }
+
+        // Con la temporada cerrada ya no se pueden resolver (RecursoInconformidadService): se resuelven antes del cierre
+        $enTemporada = fn ($partido) => $partido->whereHas('jornada.grupo', fn ($grupo) => $grupo->where('temporada_id', $temporada->id));
+        $recursos = RecursoInconformidad::query()
+            ->where('estado', RecursoInconformidad::ESTADO_PENDIENTE)
+            ->where(fn ($recurso) => $recurso->whereHas('partido', $enTemporada)
+                ->orWhereHas('expediente.partido', $enTemporada)
+                ->orWhereHas('sancion.expediente.partido', $enTemporada))
+            ->count();
+
+        if ($recursos > 0) {
+            $problemas[] = "Hay {$recursos} recurso(s) de inconformidad pendientes de resolver en la temporada.";
         }
 
         $resumen = [];

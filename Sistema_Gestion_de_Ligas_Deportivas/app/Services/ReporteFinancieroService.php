@@ -30,6 +30,7 @@ class ReporteFinancieroService
         $grupos = DB::table('cargos_financieros as c')
             ->leftJoinSub($pagado, 'p', 'p.cargo_id', '=', 'c.id')
             ->where('c.club_id', $clubId)
+            ->where('c.estado', '!=', CargoFinanciero::ESTADO_CANCELADO)
             ->whereBetween('c.vencimiento', [$desde, $hasta])
             ->when($temporadaId !== null, fn (Builder $consulta) => $consulta->where('c.temporada_id', $temporadaId))
             ->when($concepto !== null, fn (Builder $consulta) => $consulta->where('c.concepto', $concepto))

@@ -86,6 +86,11 @@ class GestionEstadoPartidoService
                 ]);
             }
 
+            // Cancelado es terminal: su árbitro queda libre para ese horario; la auditoría del partido conserva quién era (auditoría 07/12, M3)
+            if ($nuevoEstado === Partido::ESTADO_CANCELADO) {
+                $partidoBloqueado->arbitro_id = null;
+            }
+
             $this->registrarTransicion($partidoBloqueado, $nuevoEstado, $usuarioId, $motivoLimpio);
 
             // HU-043: cancelar el último partido pendiente puede cerrar la jornada; se guarda su copia de la tabla
@@ -107,9 +112,12 @@ class GestionEstadoPartidoService
      */
     public function finalizarPorCierreDeCedula(Partido $partidoBloqueado, int $usuarioId, string $motivo): void
     {
-        $ruta = $partidoBloqueado->estado === Partido::ESTADO_CONFIRMADO
-            ? [Partido::ESTADO_EN_JUEGO, Partido::ESTADO_FINALIZADO]
-            : [Partido::ESTADO_FINALIZADO];
+        $ruta = match ($partidoBloqueado->estado) {
+            Partido::ESTADO_CONFIRMADO => [Partido::ESTADO_EN_JUEGO, Partido::ESTADO_FINALIZADO],
+            // Ya se dio por finalizado a mano y su cédula en papel se transcribió después (auditoría 07/12, A1)
+            Partido::ESTADO_FINALIZADO => [],
+            default => [Partido::ESTADO_FINALIZADO],
+        };
 
         foreach ($ruta as $nuevoEstado) {
             if (! $partidoBloqueado->puedeTransicionarA($nuevoEstado)) {

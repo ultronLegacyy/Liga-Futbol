@@ -20,6 +20,7 @@ class AdeudoClubService
     {
         $cargos = CargoFinanciero::query()
             ->where('temporada_id', $temporada->id)
+            ->where('estado', '!=', CargoFinanciero::ESTADO_CANCELADO)
             ->withSum('pagos', 'monto')
             ->get();
 
@@ -56,7 +57,7 @@ class AdeudoClubService
     public function cargosConSaldoQueVencenHasta(CarbonInterface $limite): Collection
     {
         return CargoFinanciero::query()
-            ->where('estado', '!=', 'Pagado')
+            ->whereNotIn('estado', ['Pagado', CargoFinanciero::ESTADO_CANCELADO])
             ->whereDate('vencimiento', '<=', $limite->toDateString())
             ->withSum('pagos', 'monto')
             ->orderBy('vencimiento')->orderBy('id')
