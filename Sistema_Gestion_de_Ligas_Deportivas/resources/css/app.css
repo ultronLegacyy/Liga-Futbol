@@ -546,3 +546,5 @@ body.panel-cristal::before {
 .contador-cancha.incompleto { background: #b91c1c; }
 .hoja-nota { margin-bottom: .75rem; padding: .55rem .8rem; border-radius: .8rem; background: #fff7e6; border: 1px solid #f5e1b3; color: #7a4b00; font-size: .85rem; font-weight: 600; }
 .hoja-acciones [hidden] { display: none; }
+/* «Ver cédula» / «Capturar cédula»: texto blanco sobre la píldora marino */
+.panel-cristal main a.min-h-14, .panel-cristal main a.min-h-14:is(.text-gray-100, .text-white) { color: #fff; }
