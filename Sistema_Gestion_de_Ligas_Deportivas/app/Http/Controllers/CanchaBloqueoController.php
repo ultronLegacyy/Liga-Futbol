@@ -46,7 +46,8 @@ class CanchaBloqueoController extends Controller
             ]);
         }
 
-        $ahora = Carbon::now();
+        // Los bloqueos guardan la hora de reloj de México sin zona: se comparan contra esa misma hora, no contra UTC (auditoría 07/12, B2)
+        $ahora = Carbon::parse(now('America/Mexico_City')->toDateTimeString());
 
         $bloqueosVigentes = $bloqueos->filter(
             fn (BloqueoCancha $b): bool => $b->fecha_fin !== null && $b->fecha_fin->greaterThanOrEqualTo($ahora)
@@ -74,6 +75,7 @@ class CanchaBloqueoController extends Controller
             'bloqueosHistoricos' => $bloqueosHistoricos,
             'bloqueoActivoActual' => $bloqueoActivoActual,
             'todasCanchas' => $todasCanchas,
+            'ahora' => $ahora,
         ]);
     }
 

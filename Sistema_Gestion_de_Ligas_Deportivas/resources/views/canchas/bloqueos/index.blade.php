@@ -102,7 +102,7 @@
                         <strong>Motivo:</strong> {{ $bloqueoActivoActual->motivo }}
                     </p>
                     <p class="text-xs text-amber-300/80 mt-1">
-                        Vence: {{ $bloqueoActivoActual->fecha_fin?->format('d/m/Y H:i') }} ({{ $bloqueoActivoActual->fecha_fin?->diffForHumans() }})
+                        Vence: {{ $bloqueoActivoActual->fecha_fin?->format('d/m/Y H:i') }} ({{ $bloqueoActivoActual->fecha_fin?->diffForHumans($ahora, ['syntax' => Carbon\CarbonInterface::DIFF_RELATIVE_TO_NOW]) }})
                     </p>
                 </div>
             @else
@@ -142,7 +142,7 @@
                         <input type="date"
                                id="check-fecha"
                                required
-                               value="{{ date('Y-m-d') }}"
+                               value="{{ $ahora->toDateString() }}"
                                class="w-full bg-gray-900 border border-gray-700 text-gray-200 text-sm rounded-lg px-3 py-2 focus:ring-green-500 focus:border-green-500">
                     </div>
                     <div>
@@ -209,7 +209,7 @@
                 <tbody class="divide-y divide-gray-700/60">
                     @forelse($bloqueosVigentes as $bloqueo)
                         @php
-                            $enCurso = $bloqueo->fecha_inicio?->isPast() && $bloqueo->fecha_fin?->isFuture();
+                            $enCurso = $bloqueo->fecha_inicio?->lessThan($ahora) && $bloqueo->fecha_fin?->greaterThan($ahora);
                         @endphp
                         <tr class="hover:bg-gray-750 transition-colors {{ $enCurso ? 'bg-amber-950/20' : '' }}">
                             <td class="px-5 py-3.5 font-mono text-xs text-gray-400">#{{ $bloqueo->id }}</td>
